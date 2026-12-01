@@ -9,5 +9,6 @@ DT Demo 완료 전에는 버그 및 이미 구현된 기능의 미비점만 TD�
 | 항목 | 문제 | 상태 | 관련 RF |
 | --- | --- | --- | --- |
 | [TD-001](TD-001-sdo-abort-response.md) | KickCAT SDO Abort 명령 0x83로 인한 PySOEM PacketError | 보류 / 응답 래퍼 구현, 전체 완료 근거 대조 필요 | RF-002-1, RF-003 |
+| [TD-002](TD-002-io-fmu-time-drift.md) | IO 스케줄러/FMI 실행기 시간 계산 차이로 약 9시간 50분 후 모델 정지, 마지막 IO 값 유지 | 미해결 / 원인 확인·수치 재현 완료, 수정 미착수 | RF-013; 회귀 영향 RF-017/022 |
 
 [작업 일지](../Work_log.md) · [RF 목록](../RF/README.md)

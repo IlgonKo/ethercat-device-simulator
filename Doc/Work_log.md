@@ -1300,3 +1300,12 @@ Halt bit8 거부 예외 제거, FMU 전달 시에만 bit8 마스킹. OD 원본 �
 - 기존 검증 SHA-256 `34b14a7967042fe3abaabab4de6086e8a29324faeb3a2ab29f569c590e2cac42` 및 ZIP CRC를 확인했다. 바이너리 수정·재빌드·재배포 없이 원본 파일을 사용한다.
 - 원본 모델 MIT 라이선스/고정 출처 안내, 별도 cylinder-manifest.json/SHA256SUMS-cylinder를 제공한다. 기존 태그·이미지·F-KR 자산·기존 체크섬은 유지한다.
 - README와 릴리즈 문서에 다운로드 경로·보충 자산·Linux 검증 범위를 반영했다. 신규 RF 기능 구현이 아니다.
+
+## 2026-12-01 — TD-002 장시간 IO/FMU 시간 오차 원인 조사 및 등록
+
+- 사용자 보고: 두 Loader에서 `IO scheduler and FMU time differ` 발생 후 계산 정지, HMI에는 마지막 Unload 센서 상태가 정상처럼 유지됨.
+- main `17d6d4dfb00e6b1724496d30bbd4ea4cc00fc0c2`의 IO runtime·FMI IO 어댑터·공통 실행기를 대조했다. `steps * .008`과 반복 `time += .008`의 반올림 경로 차이로 현재 isclose 허용치를 초과한다.
+- IEEE 754 binary64 수치 재현에서 4,422,677회 성공 후 다음 검사(모델 시간 35381.416s, 9시간 49분 41.416초)가 최초 실패했다. 오차 3.538145392667502e-6s, 허용치 3.5381416003538143e-6s. 실제 FMU/물리 장시간 시험 결과가 아니다.
+- 모델 fault 래치와 마지막 정상 IO 계속 전달 경로를 확인했다. 내부 로그는 `feedback_valid=false`/`restart_required=true`지만 모델별 상태를 IO PDO에 전달하지 않는 것은 기존 RF-013 경계다. HMI 구현과 운영 원본 로그/배포 버전은 직접 검증하지 않았다.
+- [TD-002](TD/TD-002-io-fmu-time-drift.md)에 재현 코드·기존 계약·복구·수정 영향·완료 기준을 등록하고 TD 목록을 갱신했다. 공통 시간 기준 통일과 IO/F-KR/Copley 회귀를 후속 수정 범위로 기록했다.
+- 상태: 원인 확인·수치 재현·문서 등록 완료, 제품 수정 미착수. 운영 컨테이너·장비·설정·state는 변경하지 않았다.
