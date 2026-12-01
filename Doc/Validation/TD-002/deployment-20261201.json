@@ -1,0 +1,247 @@
+{
+  "checks": [
+    {
+      "repeat": 0,
+      "outputs": [
+        true,
+        false,
+        false,
+        true
+      ],
+      "inputs": [
+        false,
+        true,
+        true,
+        false
+      ]
+    },
+    {
+      "repeat": 0,
+      "outputs": [
+        false,
+        true,
+        true,
+        false
+      ],
+      "inputs": [
+        true,
+        false,
+        false,
+        true
+      ]
+    },
+    {
+      "repeat": 0,
+      "outputs": [
+        true,
+        false,
+        true,
+        false
+      ],
+      "inputs": [
+        false,
+        true,
+        false,
+        true
+      ]
+    },
+    {
+      "repeat": 0,
+      "outputs": [
+        false,
+        true,
+        false,
+        true
+      ],
+      "inputs": [
+        true,
+        false,
+        true,
+        false
+      ]
+    },
+    {
+      "repeat": 1,
+      "outputs": [
+        true,
+        false,
+        false,
+        true
+      ],
+      "inputs": [
+        false,
+        true,
+        true,
+        false
+      ]
+    },
+    {
+      "repeat": 1,
+      "outputs": [
+        false,
+        true,
+        true,
+        false
+      ],
+      "inputs": [
+        true,
+        false,
+        false,
+        true
+      ]
+    },
+    {
+      "repeat": 1,
+      "outputs": [
+        true,
+        false,
+        true,
+        false
+      ],
+      "inputs": [
+        false,
+        true,
+        false,
+        true
+      ]
+    },
+    {
+      "repeat": 1,
+      "outputs": [
+        false,
+        true,
+        false,
+        true
+      ],
+      "inputs": [
+        true,
+        false,
+        true,
+        false
+      ]
+    }
+  ],
+  "result": "passed",
+  "final_bus": {
+    "available": true,
+    "connected": true,
+    "runtime_state": "normal",
+    "device_count": 4,
+    "axis_count": 3,
+    "wkc": 12,
+    "expected_wkc": 12,
+    "wkc_ok": true,
+    "statuswords": [
+      64,
+      64,
+      64
+    ],
+    "mode_displays": [
+      1,
+      1,
+      1
+    ],
+    "diagnostic_status": {
+      "level": "normal",
+      "statuses": []
+    }
+  },
+  "final_axis_velocities": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "final_io": {
+    "id": "io0",
+    "slave_index": 3,
+    "profile": "cpx_ap_i_ec",
+    "input_bytes": 1,
+    "output_bytes": 1,
+    "digital_inputs": [
+      false,
+      true,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false
+    ],
+    "digital_outputs": [
+      true,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false
+    ],
+    "analog_inputs": [],
+    "analog_outputs": [],
+    "modules": [
+      {
+        "slot": 1,
+        "type": "di",
+        "raw": "di:8",
+        "input_offset": 0,
+        "output_offset": null,
+        "input_bytes": 1,
+        "output_bytes": 0,
+        "digital_inputs": 8,
+        "digital_outputs": 0,
+        "name": "CPX-AP-I-8DI-M8-3P",
+        "inputs": {
+          "digital": [
+            false,
+            true,
+            true,
+            false,
+            false,
+            false,
+            false,
+            false
+          ]
+        }
+      },
+      {
+        "slot": 2,
+        "type": "do",
+        "raw": "do:8",
+        "input_offset": null,
+        "output_offset": 0,
+        "input_bytes": 0,
+        "output_bytes": 1,
+        "digital_inputs": 0,
+        "digital_outputs": 8,
+        "name": "CPX-AP-I-8DO-M8-3P",
+        "outputs": {
+          "digital": [
+            true,
+            false,
+            false,
+            true,
+            false,
+            false,
+            false,
+            false
+          ]
+        }
+      }
+    ]
+  },
+  "axis_motion_commands_sent": false,
+  "date": "2026-12-01",
+  "image": "sha256:e9865b75c8783e5cf94a751674bbf73a1229f2eb105c862ad0e8c9c3bac8429c",
+  "container_healthy": true,
+  "slave_states": [
+    "OP",
+    "OP",
+    "OP",
+    "OP"
+  ],
+  "system_error_log_count": 0,
+  "bus_samples": 20,
+  "authority_released": true,
+  "reconnect_note": "Reconnect succeeded; reference client heartbeat timed out during synchronous reconnect. Fresh client verified normal state; no server code change."
+}

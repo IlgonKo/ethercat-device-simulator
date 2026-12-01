@@ -25,7 +25,7 @@ class FmiIOAdapter:
         else:
             settings.setdefault('delay_seconds',.016);settings['command']=0
             signature=DELAY_SIGNATURE
-        self.runner=Fmi3Runner(artifact,signature,instance_name=spec['id'],initial_values=settings)
+        self.runner=Fmi3Runner(artifact,signature,instance_name=spec['id'],initial_values=settings,fixed_step=.008)
 
     def initial_outputs(self):
         if self.kind=='pneumatic_double_acting':

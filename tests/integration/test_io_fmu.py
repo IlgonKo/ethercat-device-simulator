@@ -48,9 +48,11 @@ class IOFmuTests(unittest.TestCase):
     def test_native_delay_fmi_reset_clears_buffer(self):
         a=self.adapter();a.step({'command':99},0,.008);a.step({'command':100},.008,.008)
         native=a.runner._fmu;native.reset();native.enterInitializationMode(startTime=0.);native.exitInitializationMode()
-        a.runner.time=0
         self.assertEqual(a.initial_outputs()['feedback'],0)
-        self.assertEqual(a.step({'command':0},0,.008)['feedback'],0)
+        # Product recovery creates a fresh instance; no public in-place clock reset.
+        a.close()
+        fresh=self.adapter()
+        self.assertEqual(fresh.step({'command':0},0,.008)['feedback'],0)
     def test_cylinder_initial_settings_and_motion(self):
         for stroke in [.05,.1]:
             a=self.adapter('pneumatic_double_acting',{'stroke':stroke},identifier='stroke_'+str(stroke))
@@ -149,3 +151,34 @@ class IOFmuTests(unittest.TestCase):
         self.assertEqual(adapter.initial_outputs(),{'feedback':-32768})
         self.assertEqual(r.outputs[1][0x6030,1],'0000')
         self.assertIsNone(model['fault']);self.assertFalse(r.host_failed);self.assertEqual(r.diagnostics,[])
+
+    def test_native_failure_holds_output_and_time_with_other_instance_running(self):
+        from unittest.mock import patch
+        for failure in ('doStep', 'getInt16'):
+            with self.subTest(failure=failure):
+                r=self.runtime()
+                self.update(r,1,values={(0,0x7030,1):123,(1,0x7030,2):456})
+                for _ in range(3):
+                    r.step_once('analog0');r.step_once('analog1')
+                item=r.instances['analog0'];runner=item['adapter'].runner
+                before=copy.deepcopy(r.outputs[1]);steps=item['steps'];model_time=runner.time
+                self.update(r,2,values={(0,0x7030,1):789,(1,0x7030,2):999})
+                with patch.object(runner._fmu,failure,side_effect=RuntimeError('injected native failure')):
+                    self.assertTrue(r.step_once('analog0'))
+                self.assertEqual(r.outputs[1],before)
+                self.assertEqual(item['steps'],steps)
+                # Failed doStep does not advance native time. Failed output read
+                # after successful doStep cannot roll back the native solver.
+                self.assertEqual(runner.time,model_time if failure=='doStep' else (steps+1)*.008)
+                self.assertTrue(runner.failed)
+                self.assertEqual(r.diagnostics[-1]['source'],{'type':'behaviour_model','id':'analog0'})
+                self.assertEqual(r.diagnostics[-1]['context'],dict(feedback_valid=False,restart_required=True))
+                self.assertFalse(r.host_failed)
+                self.update(r,3,(False,True));self.update(r,4,values={(0,0x7030,1):789,(1,0x7030,2):999})
+                self.assertFalse(r.step_once('analog0'))
+                self.assertTrue(r.step_once('analog1'))
+                self.assertTrue(r.step_once('analog1'))
+                self.assertEqual(r.outputs[0][0x6030,2],(999).to_bytes(2,'little',signed=True).hex())
+                self.assertEqual(r.outputs[1],before)
+                self.assertEqual(len(r.diagnostics),1)
+                self.assertIsNone(r.instances['analog1']['fault'])

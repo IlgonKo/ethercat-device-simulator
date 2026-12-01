@@ -1,0 +1,873 @@
+{
+  "date": "2026-12-01",
+  "baseline_commit": "3e058ba935614f1386cb210f66f0a13350e3bd3c",
+  "fixed_dt_seconds": 0.008,
+  "original_first_failure_step": 4422677,
+  "native_long_result": "passed",
+  "native_long_samples": [
+    {
+      "steps": 50000,
+      "model_time": 400.0,
+      "elapsed_seconds": 2.076895179983694,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 100000,
+      "model_time": 800.0,
+      "elapsed_seconds": 4.17465101700509,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 150000,
+      "model_time": 1200.0,
+      "elapsed_seconds": 6.256821915972978,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 200000,
+      "model_time": 1600.0,
+      "elapsed_seconds": 8.381423808983527,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 250000,
+      "model_time": 2000.0,
+      "elapsed_seconds": 10.968560017005075,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 300000,
+      "model_time": 2400.0,
+      "elapsed_seconds": 13.48245983000379,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 350000,
+      "model_time": 2800.0,
+      "elapsed_seconds": 16.183662845985964,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 400000,
+      "model_time": 3200.0,
+      "elapsed_seconds": 19.227579714963213,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 450000,
+      "model_time": 3600.0,
+      "elapsed_seconds": 22.310427255986724,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 500000,
+      "model_time": 4000.0,
+      "elapsed_seconds": 25.362099983962253,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 550000,
+      "model_time": 4400.0,
+      "elapsed_seconds": 28.366362431959715,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 600000,
+      "model_time": 4800.0,
+      "elapsed_seconds": 31.408116216014605,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 650000,
+      "model_time": 5200.0,
+      "elapsed_seconds": 34.453998218989,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 700000,
+      "model_time": 5600.0,
+      "elapsed_seconds": 37.509233694989234,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 750000,
+      "model_time": 6000.0,
+      "elapsed_seconds": 40.52897721296176,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 800000,
+      "model_time": 6400.0,
+      "elapsed_seconds": 43.581585859006736,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 850000,
+      "model_time": 6800.0,
+      "elapsed_seconds": 46.64703560998896,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 900000,
+      "model_time": 7200.0,
+      "elapsed_seconds": 49.677394611004274,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 950000,
+      "model_time": 7600.0,
+      "elapsed_seconds": 52.73350935301278,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 1000000,
+      "model_time": 8000.0,
+      "elapsed_seconds": 55.76720080996165,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 1050000,
+      "model_time": 8400.0,
+      "elapsed_seconds": 59.13913866499206,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 1100000,
+      "model_time": 8800.0,
+      "elapsed_seconds": 62.1192837569979,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 1150000,
+      "model_time": 9200.0,
+      "elapsed_seconds": 64.62003921798896,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 1200000,
+      "model_time": 9600.0,
+      "elapsed_seconds": 67.0304289929918,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 1250000,
+      "model_time": 10000.0,
+      "elapsed_seconds": 69.51209422200918,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 1300000,
+      "model_time": 10400.0,
+      "elapsed_seconds": 71.93079608900007,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 1350000,
+      "model_time": 10800.0,
+      "elapsed_seconds": 74.74427706497954,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 1400000,
+      "model_time": 11200.0,
+      "elapsed_seconds": 77.26925031997962,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 1450000,
+      "model_time": 11600.0,
+      "elapsed_seconds": 79.7515556080034,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 1500000,
+      "model_time": 12000.0,
+      "elapsed_seconds": 82.17609316395829,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 1550000,
+      "model_time": 12400.0,
+      "elapsed_seconds": 84.67396026296774,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 1600000,
+      "model_time": 12800.0,
+      "elapsed_seconds": 87.09247262601275,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 1650000,
+      "model_time": 13200.0,
+      "elapsed_seconds": 89.5822553189937,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 1700000,
+      "model_time": 13600.0,
+      "elapsed_seconds": 92.22487964300672,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 1750000,
+      "model_time": 14000.0,
+      "elapsed_seconds": 95.57636171299964,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 1800000,
+      "model_time": 14400.0,
+      "elapsed_seconds": 98.9789344620076,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 1850000,
+      "model_time": 14800.0,
+      "elapsed_seconds": 102.39673670200864,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 1900000,
+      "model_time": 15200.0,
+      "elapsed_seconds": 105.71855952998158,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 1950000,
+      "model_time": 15600.0,
+      "elapsed_seconds": 109.15962310496252,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 2000000,
+      "model_time": 16000.0,
+      "elapsed_seconds": 112.63650271797087,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 2050000,
+      "model_time": 16400.0,
+      "elapsed_seconds": 116.02015508397017,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 2100000,
+      "model_time": 16800.0,
+      "elapsed_seconds": 119.36158337397501,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 2150000,
+      "model_time": 17200.0,
+      "elapsed_seconds": 122.57923248095904,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 2200000,
+      "model_time": 17600.0,
+      "elapsed_seconds": 125.94147219596198,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 2250000,
+      "model_time": 18000.0,
+      "elapsed_seconds": 129.40171496599214,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 2300000,
+      "model_time": 18400.0,
+      "elapsed_seconds": 132.68375161400763,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 2350000,
+      "model_time": 18800.0,
+      "elapsed_seconds": 135.6589426159626,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 2400000,
+      "model_time": 19200.0,
+      "elapsed_seconds": 138.69273224298377,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 2450000,
+      "model_time": 19600.0,
+      "elapsed_seconds": 141.64466495095985,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 2500000,
+      "model_time": 20000.0,
+      "elapsed_seconds": 144.6673098030151,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 2550000,
+      "model_time": 20400.0,
+      "elapsed_seconds": 147.61713736399543,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 2600000,
+      "model_time": 20800.0,
+      "elapsed_seconds": 150.60285287897568,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 2650000,
+      "model_time": 21200.0,
+      "elapsed_seconds": 154.018618342001,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 2700000,
+      "model_time": 21600.0,
+      "elapsed_seconds": 157.32547964301193,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 2750000,
+      "model_time": 22000.0,
+      "elapsed_seconds": 160.33108428196283,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 2800000,
+      "model_time": 22400.0,
+      "elapsed_seconds": 163.29795251000905,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 2850000,
+      "model_time": 22800.0,
+      "elapsed_seconds": 166.2871788580087,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 2900000,
+      "model_time": 23200.0,
+      "elapsed_seconds": 169.243077496998,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 2950000,
+      "model_time": 23600.0,
+      "elapsed_seconds": 172.2481320949737,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 3000000,
+      "model_time": 24000.0,
+      "elapsed_seconds": 175.2244549060124,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 3050000,
+      "model_time": 24400.0,
+      "elapsed_seconds": 178.58105905598495,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 3100000,
+      "model_time": 24800.0,
+      "elapsed_seconds": 182.04057520098286,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 3150000,
+      "model_time": 25200.0,
+      "elapsed_seconds": 185.0216071360046,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 3200000,
+      "model_time": 25600.0,
+      "elapsed_seconds": 188.05696938798064,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 3250000,
+      "model_time": 26000.0,
+      "elapsed_seconds": 191.00098839198472,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 3300000,
+      "model_time": 26400.0,
+      "elapsed_seconds": 193.97783582500415,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 3350000,
+      "model_time": 26800.0,
+      "elapsed_seconds": 196.98365701799048,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 3400000,
+      "model_time": 27200.0,
+      "elapsed_seconds": 200.0537716280087,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 3450000,
+      "model_time": 27600.0,
+      "elapsed_seconds": 203.09116708801594,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 3500000,
+      "model_time": 28000.0,
+      "elapsed_seconds": 206.11071193299722,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 3550000,
+      "model_time": 28400.0,
+      "elapsed_seconds": 209.1591603939887,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 3600000,
+      "model_time": 28800.0,
+      "elapsed_seconds": 212.15110243897652,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 3650000,
+      "model_time": 29200.0,
+      "elapsed_seconds": 215.22828953096177,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 3700000,
+      "model_time": 29600.0,
+      "elapsed_seconds": 218.27196590899257,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 3750000,
+      "model_time": 30000.0,
+      "elapsed_seconds": 221.35425051598577,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 3800000,
+      "model_time": 30400.0,
+      "elapsed_seconds": 224.45099775999552,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 3850000,
+      "model_time": 30800.0,
+      "elapsed_seconds": 227.49280474800617,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 3900000,
+      "model_time": 31200.0,
+      "elapsed_seconds": 230.58378086797893,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 3950000,
+      "model_time": 31600.0,
+      "elapsed_seconds": 233.623198509973,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 4000000,
+      "model_time": 32000.0,
+      "elapsed_seconds": 236.70001668896293,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 4050000,
+      "model_time": 32400.0,
+      "elapsed_seconds": 239.7322476080153,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 4100000,
+      "model_time": 32800.0,
+      "elapsed_seconds": 242.7653862889856,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 4150000,
+      "model_time": 33200.0,
+      "elapsed_seconds": 245.80882445396855,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 4200000,
+      "model_time": 33600.0,
+      "elapsed_seconds": 248.81094688200392,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 4250000,
+      "model_time": 34000.0,
+      "elapsed_seconds": 251.7514363519731,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 4300000,
+      "model_time": 34400.0,
+      "elapsed_seconds": 254.60403261397732,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 4350000,
+      "model_time": 34800.0,
+      "elapsed_seconds": 257.3856212339597,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 4400000,
+      "model_time": 35200.0,
+      "elapsed_seconds": 260.26203563500894,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 4422676,
+      "model_time": 35381.408,
+      "elapsed_seconds": 261.637601652008,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 4422677,
+      "model_time": 35381.416,
+      "elapsed_seconds": 261.63773268600926,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 4422678,
+      "model_time": 35381.424,
+      "elapsed_seconds": 261.63784142996883,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 4450000,
+      "model_time": 35600.0,
+      "elapsed_seconds": 263.2580765360035,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    },
+    {
+      "steps": 4500000,
+      "model_time": 36000.0,
+      "elapsed_seconds": 266.2846317900112,
+      "max_native_time_error": {
+        "analog_delay": 0.0,
+        "pneumatic_double_acting": 0.0
+      }
+    }
+  ],
+  "unit_tests": {
+    "total": 143,
+    "passed": 142,
+    "skipped": 1,
+    "skip_reason": "Windows pysoem"
+  },
+  "native_suites": {
+    "io": 13,
+    "f_kr": 12,
+    "copley": 8
+  },
+  "docker_build_passed": true,
+  "new_image": "sha256:e9865b75c8783e5cf94a751674bbf73a1229f2eb105c862ad0e8c9c3bac8429c",
+  "running_image_unchanged": "sha256:ce5dbe39aeb6f0289e222601b8afe1689b66f799238e7572999f792d0b3a3af2",
+  "source_sha256": {
+    "src/functional_model/runtime/fmi/runner.py": "d450dfa5db5a6b1007e9bab997bbfb8708ee2a8e5b0bb1dc0052259e19d7eceb",
+    "src/functional_model/remote_io/adapter/fmi.py": "84d4cc41af21e23186f316bd3c5899d1c1f28282fe5f4dcdbdbdfd691077a812"
+  },
+  "fmu_sha256": {
+    "SoftESCDoubleActingCylinder-fmi3-web.fmu": "34b14a7967042fe3abaabab4de6086e8a29324faeb3a2ab29f569c590e2cac42",
+    "FKrCmmtLinear-linux.fmu": "0c328671f8c5c199a2d7e8378b189331e8ce7980360fc517e919eb6d6de21471",
+    "FKrCmmtRotary-linux.fmu": "a91619c710b1b02a242246f82e0f43952f2595f91a015b434ab1dd295d26ee23",
+    "CopleyDriveSim-linux.fmu": "c3c233ccce3e7662fdff7c5a9d30555b388ccb6474568fe612246ae404ad72df",
+    "SoftESCAnalogDelay-linux.fmu": "87e63305eaa56979731bb774792f19b850f47f3afbfeff63975976129a0ffa3a"
+  },
+  "phase": "automatic_validation_before_deployment",
+  "deployment_report": "deployment-20261201.json"
+}

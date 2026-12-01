@@ -9,7 +9,12 @@ from numbers import Integral, Real
 
 
 class Fmi3Runner:
-    def __init__(self, artifact, signature, instance_name='drive', *, initial_values=None):
+    def __init__(self, artifact, signature, instance_name='drive', *, initial_values=None, fixed_step=None):
+        # IO opts into an integer-tick clock. Drive adapters retain variable dt.
+        if fixed_step is not None and (not math.isfinite(fixed_step) or fixed_step <= 0):
+            raise ValueError('FMU fixed step must be finite and positive')
+        self._fixed_step = fixed_step
+        self._completed_steps = 0
         from fmpy import extract, read_model_description
         from fmpy.fmi3 import FMU3Slave
         self._folder = tempfile.TemporaryDirectory(prefix='softesc-fmu-')
@@ -91,11 +96,22 @@ class Fmi3Runner:
         self._check()
         if not math.isfinite(dt) or dt <= 0:
             raise ValueError('FMU step must be finite and positive')
+        if self._fixed_step is not None and dt != self._fixed_step:
+            raise ValueError('FMU step differs from configured fixed step')
+        # Canonical endpoint uses the same tick * dt rule as the IO scheduler.
+        # Subtraction gives the native FMU a contiguous interval ending exactly
+        # at that endpoint, rather than accumulating rounded nominal durations.
+        next_time = ((self._completed_steps + 1) * self._fixed_step
+                     if self._fixed_step is not None else self.time + dt)
+        native_dt = next_time - self.time if self._fixed_step is not None else dt
+        if not math.isfinite(next_time) or native_dt <= 0:
+            raise ValueError('FMU step must advance representable time')
         try:
-            event, terminate, early, _ = self._fmu.doStep(self.time, dt)
+            event, terminate, early, _ = self._fmu.doStep(self.time, native_dt)
             if event or terminate or early:
                 raise RuntimeError('FMU requested unsupported event/termination/early return')
-            self.time += dt
+            self.time = next_time
+            self._completed_steps += 1
         except Exception:
             self.failed = True
             raise

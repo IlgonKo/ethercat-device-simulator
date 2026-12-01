@@ -7,6 +7,7 @@ class FmiRunnerFailureTests(unittest.TestCase):
     def runner(self, callback):
         r = Fmi3Runner.__new__(Fmi3Runner)
         r._initialized, r.failed, r.time = True, False, 0.0
+        r._fixed_step, r._completed_steps = None, 0
         r._fmu = SimpleNamespace(doStep=callback)
         return r
 
