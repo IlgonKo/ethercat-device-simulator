@@ -1337,3 +1337,21 @@ Halt bit8 거부 예외 제거, FMU 전달 시에만 bit8 마스킹. OD 원본 �
 - Loader 2개의 독립/동시 방향 DO 4패턴 × 2회, 총 8건의 DI 끝단 응답을 확인했다. DO 원상 복원 및 제어권 반납. 축 이동 명령 없이 3축 속도 0 확인.
 - 정상 진단·연속 WKC 12/12·Simulator 오류 로그 0건 확인 후 TD-002를 완료 처리했다.
 - [운영 검증](Validation/TD-002/validation-20261201.md). 기존 RF-023과 TD-002를 구분해 커밋/푸시하며 임시 파일은 제외한다. 새 릴리즈 태그는 생성하지 않는다.
+
+## 2026-12-01 — 재연결 후 축 준비 책임 및 검증 범위 명확화
+
+- 사용자 결정: Soft ESC의 현재 CiA402 상태 전이는 유지하고 Motion Server 측 수정은 별도 진행한다.
+- F-KR 모델 재생성은 0x0040에서 시작한다. OP만으로 자동 준비하지 않는다. Motion Server가 최초 기동·재연결 시 필요한 0x0006 → 0x0007과 0x0023 확인을 수행하고, 마지막 0x000F/Enable은 사용자 요청으로 처리한다.
+- ADR-008과 RF-022에 책임 구분을 반영했다. Motion Server 구현·배포 완료를 의미하지 않는다.
+- TD-002 운영 결과의 정상 범위를 OP/WKC·Loader IO·축 정지/Fault 없음으로 한정했다. 기록된 3축 SW는 0x0040이며 Servo On·Operation Enabled 확인은 누락됐음을 검증 문서와 결과 JSON에 명시했다.
+- Soft ESC 코드·설정·실행 세션 변경 없이 문서만 수정했다. TD-002 시간 오차 수정 완료 상태는 유지한다.
+
+## 2026-12-01 — TD-003 F-KR 명시적 Fault Reset 계약 보완
+
+- TD-003 등록. native 및 남아 있는 Python F-KR 상태 머신의 공통 Disable Voltage 처리가 Fault를 해제하던 분기를 수정했다. Fault는 bit7 Reset 요청 전까지 유지한다.
+- 정상 상태·Reset 이후 0x0006 → 0x0007 → 명시적 Enable 전이, 위치/완료 원점 보존·Homing 취소, 실행부의 Reset 에지/원인 검증과 재시작 요구를 유지했다.
+- native 직선·회전 각 65,536명령, Python Fault 65,536 및 비-Fault 327,680 조합 통과. 수정 전 새 회귀 실패도 확인.
+- FMU 2개 재빌드·metadata/provenance 검증, Docker CTest 7개·단위 148개(Windows 전용 1 제외)·실제 F-KR 12/IO 13/Copley 8 및 통합 회귀 통과.
+- 사용자 요청으로 새 dev 이미지(21ece2e36d4a) 운영 기동. health/4 Slave/NIC/저장값 복원 및 실행 FMU 해시 확인. 로컬 model_artifacts도 갱신하고 이전 산출물을 build/td003/before-fmus에 보관했다.
+- Motion Server 빌드·재기동은 사용자가 별도 진행 중이며 연동 시험은 나중에 하기로 결정했다. OP/WKC·Servo On·물리 Fault/Reset은 확인하지 않았다.
+- [TD-003 검증 기록](Validation/TD-003/validation-20261201.md). 이전 상태 전이 책임 관련 문서 변경과 임시 파일은 보존했으며 커밋/푸시는 수행하지 않았다.

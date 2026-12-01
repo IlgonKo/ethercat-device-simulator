@@ -105,3 +105,7 @@ IO용 Fmi3Runner에 고정 주기 옵션을 추가해 정수 스텝으로 다음
 doStep 실패 시 시간은 진행하지 않는다. doStep 성공 뒤 출력 읽기/게시 실패 시에는 기존 정책대로 마지막 정상 IO와 스케줄러 완료 카운터를 유지하고 Fault를 래치한다. 이미 진행한 네이티브 계산을 되돌리거나 해당 인스턴스를 자동 재개하지 않는다.
 
 [검증 기록](../Validation/TD-002/validation-20261201.md)에 시험·이미지 식별자·재실행 방법을 기록했다. 새 dev 이미지를 운영 컨테이너에 적용했다. 4 Slave OP/WKC 12/12, 두 Loader의 왕복·센서 응답 8건, 축 정지 및 정상 진단 상태를 확인했다. 시험 DO를 복원하고 제어권을 반납했다. [운영 적용 결과](../Validation/TD-002/deployment-20261201.json)에 이미지와 시험 결과를 기록했다. 별도 버전 태그/패치 릴리즈는 생성하지 않았다.
+
+### 운영 확인의 범위 — 2026-12-01 정정
+
+위 운영 확인은 OP/WKC·Loader IO·축 정지/Fault 없음까지다. 3축은 0x0040(Switch On Disabled)이었으며 재연결 후 Servo On·0x0027 도달은 확인하지 않았다. Motion Server의 준비 전이 및 명시적 Enable 처리는 사용자가 별도 수정하고, Soft ESC의 현재 상태 전이는 유지한다. [ADR-008](../Design/ADR-008-diagnostic-fault.md)과 [검증 기록](../Validation/TD-002/validation-20261201.md)에 책임과 범위를 명시했다. TD-002의 해결 범위를 축 Enable 문제로 확대하지 않는다.

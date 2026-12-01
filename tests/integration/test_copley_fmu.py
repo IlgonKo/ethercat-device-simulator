@@ -137,6 +137,8 @@ class CopleyFmuTests(unittest.TestCase):
         self.assertFalse(b.od.read(0x6041) & 8)
         a.inject_fault(False)
         self.assertTrue(self.cycle(a, 15)[0] & 8)
+        for cw in (0,0,6,7,15,0):
+            self.assertTrue(self.cycle(a, cw)[0] & 8)
         self.assertFalse(self.cycle(a, 0x80)[0] & 8)
         self.enable(a)
         self.assertEqual(self.cycle(a, 0)[0] & 0x6f, 0x40)

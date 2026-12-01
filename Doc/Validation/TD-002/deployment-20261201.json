@@ -243,5 +243,13 @@
   "system_error_log_count": 0,
   "bus_samples": 20,
   "authority_released": true,
-  "reconnect_note": "Reconnect succeeded; reference client heartbeat timed out during synchronous reconnect. Fresh client verified normal state; no server code change."
+  "reconnect_note": "Reconnect succeeded; reference client heartbeat timed out during synchronous reconnect. Fresh client verified normal state; no server code change.",
+  "verification_scope": {
+    "ethercat_and_loader_io": "passed",
+    "axes_stopped_and_no_fault": "passed",
+    "axis_servo_on_after_reconnect": "not_tested",
+    "final_axis_state": "Switch On Disabled (0x0040)",
+    "followup_owner": "Motion Server; user handles preparation sequence separately",
+    "soft_esc_state_machine_change": false
+  }
 }

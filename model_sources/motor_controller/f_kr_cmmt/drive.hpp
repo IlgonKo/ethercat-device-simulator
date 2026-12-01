@@ -108,6 +108,8 @@ private:
     }
     void transition() {
         if(cw&0x80) {if(state==Fault)state=Disabled;return;}
+        // Disable Voltage and other non-reset commands cannot clear a Fault.
+        if(state==Fault)return;
         if((cw&0x87)==0) {state=Disabled;return;}
         if(state==QuickStop) {
             if((cw&0x8f)==7)state=Switched;

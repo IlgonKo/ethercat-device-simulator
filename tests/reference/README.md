@@ -7,3 +7,10 @@ Only adapter imports were redirected to make the reference explicitly test-only.
 RF-015 policy tests. Production never selects it as a fallback.
 Actual FMU tests send identical public OD commands and calculation intervals to
 both adapters; no private model state is injected into the FMU.
+
+
+TD-003 deliberately corrects the production Fault + Controlword 0 transition.
+The frozen state machine retains that historical defect as evidence; it is not
+the expected Fault contract. Non-Fault transitions are compared exhaustively
+against this reference, while explicit-reset Fault retention has dedicated
+native and Python tests.

@@ -1,0 +1,71 @@
+{
+  "date": "2026-12-01",
+  "baseline_commit": "b49fdb8",
+  "native": {
+    "pre_fix_regression_failed": true,
+    "post_fix_passed": true,
+    "variants": [
+      "linear",
+      "rotary"
+    ],
+    "controlwords_per_variant": 65536
+  },
+  "python_state_machine": {
+    "fault_commands": 65536,
+    "nonfault_state_command_pairs": 327680,
+    "passed": true
+  },
+  "automated": {
+    "ctest": 7,
+    "unit_total": 148,
+    "unit_passed": 147,
+    "unit_skipped": 1,
+    "f_kr_fmu": 12,
+    "io_fmu": 13,
+    "copley_fmu": 8,
+    "docker_integration": "passed"
+  },
+  "image": "sha256:21ece2e36d4a674771922942e325a53125b167414b3a77fc3787efb36a052b98",
+  "artifacts": {
+    "FKrCmmtLinear-linux.fmu": {
+      "mode": "linear",
+      "fmi": "3.0",
+      "platform": "x86_64-linux",
+      "artifact_sha256": "a18509b11b89e81a3f57b45d759e6108fa5e710c4648050b0eb957d9a895e2d3",
+      "source_sha256": {
+        "drive.hpp": "fb00cf061271887049c82258b6846d93df6d394f19950720689e33bdffc50fe4",
+        "fmi.cpp": "93a5c286096c3e0f402a9164b4e8fb570e849119c926bb115bb807ef2fa533bc",
+        "build-f-kr-cmmt-fmus.py": "265666fe355c32fa1e207bcba86c24335d6fb1a8696e415a133ea6140044080a"
+      }
+    },
+    "FKrCmmtRotary-linux.fmu": {
+      "mode": "rotary",
+      "fmi": "3.0",
+      "platform": "x86_64-linux",
+      "artifact_sha256": "08ed578c447248b66901da937558055a7b6e541311b7caf626632fc1231405a2",
+      "source_sha256": {
+        "drive.hpp": "fb00cf061271887049c82258b6846d93df6d394f19950720689e33bdffc50fe4",
+        "fmi.cpp": "93a5c286096c3e0f402a9164b4e8fb570e849119c926bb115bb807ef2fa533bc",
+        "build-f-kr-cmmt-fmus.py": "265666fe355c32fa1e207bcba86c24335d6fb1a8696e415a133ea6140044080a"
+      }
+    }
+  },
+  "deployment": {
+    "container": "ethercat-device-simulator",
+    "health": "healthy",
+    "slave_instances": 4,
+    "nic": "enp1s0",
+    "parameter_and_mapping_restore": "passed",
+    "runtime_fmu_hashes_match": true,
+    "error_log_count": 0,
+    "master_bus_validation": "deferred_by_user",
+    "reason": "Motion Server image build/restart is being handled separately; test later.",
+    "motion_commands_sent": false
+  },
+  "source_sha256": {
+    "model_sources/motor_controller/f_kr_cmmt/drive.hpp": "fb00cf061271887049c82258b6846d93df6d394f19950720689e33bdffc50fe4",
+    "src/functional_model/cia402_drive/behaviour_model/f_kr_cmmt/state_machine.py": "b281f5af4f4f824a7f204c6a146e8216902d7675557e3f3bc9ff76ca5a634d05",
+    "tests/native/test_f_kr_drive.cpp": "4b5259f6b55c1731557fb8a51cdf8b9e6d42051b5a9ce3c685cc1f48a9f7454a",
+    "tests/unit/test_f_kr_fault_latch.py": "030d8d33a362e57b78c73985b94fd1f8fbd52e8abe7f6118e62610042cf49f27"
+  }
+}

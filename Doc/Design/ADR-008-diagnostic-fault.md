@@ -212,6 +212,23 @@ Model Recovery 성공과 위치 수락 여부는 별도 상태다. 정상 복구
 - EtherCAT PDO에는 API 요청 ID나 발행 시각이 없다. 새 edge는 새 버스 요청을 뜻할 뿐, 장애 전에 외부 클라이언트가 예약했다가 나중에 재전송한 명령인지 구분할 수 없다. 운용 측에서 자동 명령 공급을 중지하고 대기 요청을 폐기한 뒤 재개해야 한다. 시뮬레이터가 폐기할 수 있는 범위는 자기 대기 명령·이전 IPC 응답이다.
 - 위 조건은 기존 서버의 PP 순서와 정적으로 호환된다. 실제 복구·PP ACK·동일 목표 재명령·거부 상태 지속·재장애 시험은 RF-018 구현 후 수행한다.
 
+## 재시작·재연결 후 축 준비 책임 — 2026-12-01 합의
+
+Soft ESC의 현재 명령 기반 CiA402 상태 전이를 유지한다. 재생성된 F-KR 가상축은 Switch On Disabled(0x0040)에서 시작하며, EtherCAT OP 복구만으로 Switched On이나 Operation Enabled로 자동 전이하지 않는다. 0x0040은 Fault 상태가 아니다.
+
+| 구간 | Motion Server 책임 | Soft ESC 동작 |
+| --- | --- | --- |
+| 최초 기동·재연결 후 준비 | 현재 Statusword에 따라 필요한 준비 명령 0x0006 → 0x0007을 보내고 실제 상태를 확인 | 명령에 따라 0x0021 → 0x0023으로 전이 |
+| 준비 완료 | Switched On(0x0023)에서 사용자의 명시적 Enable 요청 대기 | 임의로 Enable Operation을 합성하거나 자동 운전 재개하지 않음 |
+| 명시적 Servo On | 0x000F를 보내 Operation Enabled 피드백 확인 | 유효한 상태 전이에 따라 0x0027로 전이 |
+| 이동 재개 | 새 운전 명령 발행 | 기존 모드별 신규 명령 수락·Fault 복구 조건 유지 |
+
+여기서 준비의 ‘자동’은 Motion Server가 준비 절차를 수행한다는 뜻이다. Soft ESC가 Master의 명령 없이 준비 단계를 건너뛰거나, Switch On Disabled에서 반복되는 0x000F만으로 Enable을 수락하도록 바꾸는 결정이 아니다.
+
+확인 당시 Motion Server 최초 기동은 0x0006 → 0x0007 → 0x000F를 모두 보내지만, 재연결 경로는 OP/WKC 복구 후 종료하고 Servo On은 0x000F만 보낸다. 두 기동 경로의 준비 상태 및 마지막 명시적 Enable 정책을 맞추는 수정은 **사용자가 Motion Server 프로젝트에서 별도로 진행**한다. 이 문서는 서버 수정·배포 완료를 의미하지 않는다. Fault Reset에 따른 원인 해소·새 Enable·새 명령 조건도 그대로 유지한다.
+
+TD-002 운영 검증은 OP/WKC·Loader IO·축 정지 및 Fault 없음까지 확인했다. 당시 축 Statusword는 0x0040이었고, 재연결 후 Servo On과 Operation Enabled 도달은 검증하지 않았다. 이를 축 운전 준비 완료로 해석하지 않는다. IO/FMU 시간 오차 결함인 TD-002의 해결 범위와 별개다. [운영 검증 범위](../Validation/TD-002/validation-20261201.md), [F-KR FMU 재생성 정책](../RF/RF-022-f-kr-cmmt-fmu.md).
+
 ## Diagnostic으로 승격하지 않는 요청 실패
 
 | 상황 | 응답 | 상태 |
@@ -250,3 +267,7 @@ DiagnosticManager 자체가 Statusword를 직접 수정하지 않는다. 별도 
 Motion Server 「프로젝트 설계 및 의사결정」 스레드에서 개별 축 Drive Fault 공통 대응 구현을 확인했다. Fault 최초 검출 시 잔여 위치·속도 지령과 동작 비트를 정리하고 Enable Operation 요청을 제거한다(Controlword 0x0007). Jog/Homing은 진입 전 모드로 RxPDO 복원하고 PP/PV/CSP는 유지한다. 클라이언트 jog_stop 수락 여부와 별도로 수행하며 자동 Reset·Enable·이전 동작 재개는 하지 않는다. 다축 연계 정책은 별도 범위다.
 
 Copley virtual-axis-2의 JOG 미지원 Fault 후 PP 복원 및 Motion Server 축 Fault Reset 정상 복귀를 사용자가 수동 확인했다. 이에 따라 시뮬레이터에서 미지원 JOG 모드를 Reset 시 특별 허용하거나 임의로 PP로 치환하는 변경은 하지 않는다. 지원 모드로 원인을 해소한 뒤 Reset하는 기존 계약을 적용한다. 상세 시험 범위와 미확인 항목은 RF-018의 수동 시험 결과를 따른다.
+
+## F-KR 모델 자체의 Fault 유지 보완 — 2026-12-01
+
+[TD-003](../TD/TD-003-f-kr-fault-reset-latch.md)으로 F-KR 코어의 Controlword 0에 의한 Fault 해제를 수정한다. 실행부가 이미 검출한 Fault를 유지하는 것과 별개로, 동작 모델 자체도 명시적 Fault Reset 없이 Fault를 벗어나지 않아야 한다. 정상 준비/Enable 전이는 유지하며 공개 FMU 입력이나 Motion Server 책임을 변경하지 않는다. [검증 기록](../Validation/TD-003/validation-20261201.md).

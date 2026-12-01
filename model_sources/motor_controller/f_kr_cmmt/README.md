@@ -20,6 +20,10 @@ archives and writes source/artifact SHA-256 provenance alongside each artifact.
   Mode requests are applied at standstill; accepted PP settings are latched.
 - Disable cancels motion, preserves position/completed reference, requires new
   Enable and a fresh motion command. Controlword reset does not recreate FMU.
+- A drive Fault remains latched for every Controlword without bit 7 (Fault Reset),
+  including Controlword 0. Reset returns to Switch On Disabled; Shutdown,
+  Switch On and an explicit Enable are still required. This does not change the
+  runtime guard's reset-edge checks or make FMI execution failure resettable.
 - Unexpected FMI execution failure requires a fresh instance. Soft ESC currently
   performs this through manual container restart.
 

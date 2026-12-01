@@ -73,3 +73,9 @@ PYTHONPATH=src:. TD002_LONG_FMU=1 IO_TEST_FMU_DIR=model_artifacts python3 -m uni
 - 시험 종료 후 시작 시점 DO 값으로 복원하고 제어권 반납. 축 이동 명령 없음, 3축 속도 모두 0 및 Fault 없음.
 - 연속 20개 bus 상태 표본에서 WKC=12/12/connected=true/wkc_ok=true 유지. Simulator ERROR/failed/Traceback 로그 0건.
 - [운영 적용 결과](deployment-20261201.json). 모델 시간 10시간 가속 검증과 이번 짧은 물리 통신 확인은 별도 근거다.
+
+## 축 Enable 검증 범위 정정 및 책임 구분 (2026-12-01)
+
+운영 결과의 ‘정상’은 EtherCAT OP/WKC·Loader IO 응답·축 정지 및 Fault 없음 범위다. 저장된 최종 Statusword는 3축 모두 64(0x0040, Switch On Disabled)이며, **재연결 후 Servo On·Operation Enabled 도달 시험은 수행하지 않았다.** 축 속도 0/진단 normal은 Switched On 또는 Operation Enabled를 의미하지 않는다.
+
+사용자는 Soft ESC의 현재 상태 전이를 유지하고 Motion Server의 준비 절차를 별도 수정하기로 결정했다. 최초 기동·재연결에서 필요한 0x0006 → 0x0007과 상태 확인을 서버가 수행하고, 마지막 Enable은 명시적 사용자 요청으로 처리하는 방향이다. [ADR-008](../../Design/ADR-008-diagnostic-fault.md)에 기록했다. 이번 문서 정리로 Soft ESC 코드·설정·실행 세션을 변경하거나 추가 축 시험을 수행하지 않았다. TD-002의 IO 시간 오차 수정·검증 완료 상태는 유지한다.

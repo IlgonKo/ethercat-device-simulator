@@ -77,6 +77,45 @@ class FaultRuntimeTests(unittest.TestCase):
         self.assertTrue(r['restart_required'])
         self.assertEqual(bytes.fromhex(r['data'])[2:], original[2:])
 
+    def test_controlword_zero_never_clears_detected_drive_fault(self):
+        self.cycle(6);self.cycle(7);self.cycle(15)
+        output=bytearray(self.model.adapter.read_inputs())
+        output[:2]=((int.from_bytes(output[:2],'little')&~0x6f)|8).to_bytes(2,'little')
+        # F-KR has no public Fault-injection input. Inject a reported Fault at
+        # the output boundary to exercise the production runtime guard.
+        with patch.object(self.model.adapter,'read_inputs',return_value=bytes(output)):
+            first=self.cycle(15)
+        occurrence=first['fault']['diagnostic_id']
+        for cw in (0,0,6,7,15,0x100,0):
+            result=self.cycle(cw)
+            self.assertTrue(status(result)&8)
+            self.assertEqual(result['fault']['diagnostic_id'],occurrence)
+        self.model.operation_active=True
+        idle=self.model.exchange(dict(active=False,values=[],reads=[dict(index=0x6041,subindex=0)]))
+        self.assertTrue(int.from_bytes(bytes.fromhex(idle['values'][0]['data']),'little')&8)
+        self.assertEqual(idle['fault']['diagnostic_id'],occurrence)
+        sdo=self.model.dispatch(dict(op='read',index=0x6041,subindex=0))
+        self.assertTrue(int.from_bytes(bytes.fromhex(sdo['data']),'little')&8)
+        self.assertTrue(status(self.cycle(0x80))&8)
+        self.assertEqual(status(self.cycle(0))&0x6f,0x40)
+        self.assertEqual(status(self.cycle(6))&0x6f,0x21)
+        self.assertEqual(status(self.cycle(7))&0x6f,0x23)
+        self.assertEqual(status(self.cycle(15))&0x6f,0x27)
+
+    def test_zero_does_not_clear_adapter_or_execution_fault(self):
+        self.cycle(15,mode=99)
+        for cw in (0,0,6,7,15):
+            self.assertTrue(status(self.cycle(cw))&8)
+        self.cycle(0x80)
+        self.assertFalse(status(self.cycle(0))&8)
+        for cw in (6,7,15):self.cycle(cw)
+        with patch.object(self.model.adapter,'step',side_effect=RuntimeError('injected execution failure')):
+            self.cycle(15)
+        for cw in (0,0,6,7,15,0x80,0):
+            result=self.cycle(cw)
+            self.assertTrue(status(result)&8)
+            self.assertTrue(result['restart_required'])
+
     def test_readonly_sdo_is_not_axis_fault(self):
         with self.assertRaises(DeviceRejectedException):
             self.model.dispatch(dict(op='write', index=0x6041, subindex=0, data='0000'))

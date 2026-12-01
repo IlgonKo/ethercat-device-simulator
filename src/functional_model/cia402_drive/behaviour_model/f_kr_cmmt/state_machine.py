@@ -29,6 +29,10 @@ class CiA402StateMachine:
                 self.state = CiA402State.SWITCH_ON_DISABLED
             return
 
+        # Preserve the same Fault latch as the native F-KR core.
+        if self.state == CiA402State.FAULT:
+            return
+
         if (controlword & 0x0087) == 0x0000:
             self.state = CiA402State.SWITCH_ON_DISABLED
             return
