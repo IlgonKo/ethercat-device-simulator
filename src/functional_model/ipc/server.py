@@ -1,3 +1,4 @@
+from functional_model.diagnostics.logging import log
 from pathlib import Path
 import socket
 import os
@@ -28,7 +29,7 @@ def serve(model, path, timing=None):
     if path.parent.stat().st_mode & 0o077: raise ValueError('Socket directory must have mode 0700')
     with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as server:
         server.bind(str(path)); os.chmod(path,0o600); server.listen(1); server.settimeout(30)
-        print(json.dumps({'event':'model-ready','socket':str(path)}),flush=True)
+        log.emit('SYSTEM', 'Lifecycle', 'Model ready', socket=str(path))
         try:
             conn,_=server.accept()
             with conn,conn.makefile('rwb') as stream:

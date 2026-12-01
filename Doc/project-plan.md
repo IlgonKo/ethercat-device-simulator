@@ -332,3 +332,9 @@ Linux 이미지 빌드, 4축 모델 초기화, 분리된 네트워크에서 Slav
 AXIS_PARAMETER_SETS를 제거하고 축 ID로 파라미터와 PDO 매핑 저장소를 연결한다. 파라미터는 state 바로 아래에 유지하며 저장 책임과 파일은 분리한다. 기존 운영 파일을 백업 후 이관하고 설정·저장·복원 및 Docker 회귀를 수행한다. RF-013 5단계 물리 통합 시험과 구분한다. [검증 기록](Validation/Axis-ID-Storage-20261126.md).
 
 2026-11-26 RF-022: 승인된 1~5단계(C++ FMU 2개·어댑터·Docker 자동 회귀·물리 통합)를 완료했다. 새 이미지로 원래 구성 정상 복귀, 저장·Host 장애/복구를 확인했다. [물리 결과](Validation/RF-022/stage5-20261126.md). [단계별 근거](Validation/RF-022/stage1-4-20261126.md).
+
+## 2026-11-30 — 사용자 승인 RF-023 완료
+
+사용자의 RF 등록·구현 명시 요청에 따라 [RF-023 로그 개선](RF/RF-023-runtime-logging.md)을 예외적으로 수행했다.
+System / Device / Debug 분류·출력 제어, Docker 회귀 및 실제 3축+CPX/Loader OP/WKC 확인 완료.
+다른 RF 보류와 Demo 이후 확장 경계는 유지한다.

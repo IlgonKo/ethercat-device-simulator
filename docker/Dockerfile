@@ -20,7 +20,7 @@ COPY tests /workspace/tests
 COPY .env.example /workspace/.env.example
 COPY docker/service.py /workspace/docker/service.py
 RUN cmake -S . -B build/timing -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=/opt/deps \
- && cmake --build build/timing --target cmmt_simulator test_fixed_mapping test_multi_slave test_async_fault test_sdo_gateway test_dynamic_mapping test_mapping_store test_mapping_store_failures test_remote_io --parallel 2 \
+ && cmake --build build/timing --target cmmt_simulator test_fixed_mapping test_multi_slave test_async_fault test_sdo_gateway test_dynamic_mapping test_mapping_store test_mapping_store_failures test_remote_io test_runtime_logging --parallel 2 \
  && ctest --test-dir build/timing --output-on-failure
 COPY scripts /workspace/scripts
 COPY model_sources /workspace/model_sources

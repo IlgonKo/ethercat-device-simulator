@@ -1,0 +1,64 @@
+{
+  "date": "2026-11-30",
+  "image_id": "sha256:194b98d35e1058a52c696175a79d58446cf75018dec23e40a59fc07848442deb",
+  "automatic": {
+    "ctest": 7,
+    "python_unit_tests": 137,
+    "python_unit_skipped": 1,
+    "f_kr_fmu": 12,
+    "io_fmu": 12,
+    "copley_fmu": 8,
+    "logging_unit_tests": 9,
+    "category_combinations": 8
+  },
+  "physical": {
+    "configuration": "3 F-KR linear axes + CPX io0 8DI/8DO + loader0",
+    "motion_commands_sent": false,
+    "wkc": 12,
+    "expected_wkc": 12,
+    "slave_states": [
+      "OP",
+      "OP",
+      "OP",
+      "OP"
+    ],
+    "all_on": {
+      "format": "json",
+      "records": 814,
+      "parse_errors": 0,
+      "error_records": 0,
+      "counts": {
+        "SYSTEM/Lifecycle": 4,
+        "SYSTEM/Storage": 9,
+        "SYSTEM/Configuration": 4,
+        "DEBUG/Contract": 1,
+        "SYSTEM/EtherCAT": 20,
+        "DEVICE/IO": 22,
+        "DEBUG/CycleStats": 58,
+        "DEVICE/Axis": 48,
+        "DEVICE/SDO": 648
+      }
+    },
+    "all_off": {
+      "healthy": true,
+      "log_bytes": 0
+    },
+    "final": {
+      "system": true,
+      "device": false,
+      "debug": false,
+      "format": "text",
+      "healthy": true,
+      "axis_velocities": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "sdo_wire": {
+    "device_off_records": 0,
+    "device_on_records": 50,
+    "abort_and_recovery": "passed; readonly/unknown OD/subindex/length/mode failures followed by successful SDO and PDO"
+  }
+}

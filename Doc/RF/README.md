@@ -4,6 +4,10 @@
 
 현재 구현을 **Soft ESC v1.0.0**으로 릴리즈한다. **DT Demo 완료 전 신규 RF 구현은 진행하지 않는다.** 버그와 기구현 기능의 미비점은 TD로만 보완한다. RF-021은 Demo 이후, RF-019/020은 v1.0/Demo 범위 밖이며 장기 구상만 보존한다. RF-012 배포 검증은 Demo 장비 설정 시 함께 진행한다. [릴리즈 기록](../Releases/v1.0.0.md), [ADR-011](../Design/ADR-011-v1-maintenance-policy.md).
 
+## 2026-11-30 사용자 승인 예외
+
+[RF-023](RF-023-runtime-logging.md) 로그 개선은 사용자 명시 요청으로 등록·구현 완료했다. 현재 총 24개 항목 중 제품 범위 20개(완료 16 / 보류 4), 외부 구상 이력 4개다. 다른 신규 RF 보류 방침은 유지한다.
+
 ## 현재 상태 요약
 
 설계 결정은 [ADR 목록](../Design/README.md), 전체 작업 순서는 [프로젝트 계획](../project-plan.md)을 따른다.
@@ -31,6 +35,7 @@
 | [RF-020](RF-020-parameter-history.md) | 파라미터 revision 및 변경 이력 관리 | **보류** |
 | [RF-021](RF-021-pneumatic-cylinder-fmu-improvements.md) | 공압 실린더 FMU 개선·정격 유량 설정 노출 | **보류** |
 | [RF-022](RF-022-f-kr-cmmt-fmu.md) | F-KR CMMT 동작 모델 FMU 전환 | **완료** |
+| [RF-023](RF-023-runtime-logging.md) | System / Device / Debug 로그 통합·출력 제어 | **완료** |
 
 ## 외부 연동 구상 — Soft ESC 범위 외 참고 이력
 

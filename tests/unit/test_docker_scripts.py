@@ -21,6 +21,7 @@ class DockerScriptTests(unittest.TestCase):
         repository = Path(__file__).resolve().parents[2]
         (self.root / 'src/functional_model').mkdir(parents=True)
         shutil.copy2(repository / 'src/functional_model/configuration.py', self.root / 'src/functional_model/configuration.py')
+        shutil.copytree(repository / 'src/functional_model/diagnostics', self.root / 'src/functional_model/diagnostics')
         shutil.copy2(repository / '.env.example', self.root / '.env')
         self.bin = Path(self.temp.name) / 'bin'
         self.bin.mkdir()

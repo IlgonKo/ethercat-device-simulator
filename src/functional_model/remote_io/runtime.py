@@ -5,7 +5,8 @@ within an instance. The IO lock is never held while a behaviour model computes.
 The factory receives a validated preset and instance settings, and returns an
 adapter with initial_outputs(), step(inputs, time, dt), close(). FMI adapters run the selected behaviour model; tests may inject fixture adapters.
 """
-import json
+from functional_model.diagnostics.logging import log
+from functional_model.diagnostics.python_timing import PythonTiming, stamp
 import os
 import threading
 import time
@@ -48,7 +49,8 @@ class IORuntime:
                 adapter=factory(spec)
                 item=dict(id=ident,kind=kind,adapter=adapter,links=links,dependencies=dependencies,
                           complete=REQUIRED[kind]<=set(links),barrier={i:0 for i in dependencies},paused=True,
-                          steps=0,fault=None,busy_since=None,late_steps=0,last_duration=0.)
+                          steps=0,fault=None,busy_since=None,late_steps=0,last_duration=0.,
+                          timing=PythonTiming(1,model_id=ident) if log.on('DEBUG') else None)
                 self.instances[ident]=item
                 self._publish(item,adapter.initial_outputs())
             if autostart:
@@ -64,7 +66,7 @@ class IORuntime:
             definition=dict(code=code,level='fault',title=code,description=detail,latching=True),
             source=source,history=dict(occurred_at=now,acknowledged_at=None,resolved_at=None),
             detail=detail,context=dict(feedback_valid=False,restart_required=True))
-        self.diagnostics.append(diagnostic);print(json.dumps(diagnostic),flush=True)
+        self.diagnostics.append(diagnostic);log.diagnostic(diagnostic)
 
     def _check_timeout(self, now):
         if self.host_failed:return
@@ -117,6 +119,17 @@ class IORuntime:
                 station.update(sequence=sequence,active=active,values=values)
             for item in self.instances.values():
                 if not all(self.stations[i]['active'] for i in item['dependencies']):self._pause(item)
+            if log.due('DEVICE', 'io-status'):
+                try:
+                    for idx, station in self.stations.items():
+                        channels = []
+                        for c in station['station'].contract['channels']:
+                            key = (c['index'], c['subindex'])
+                            value = station['values'].get(key, 0) if c['kind'] in ('DO','AO') else int.from_bytes(bytes.fromhex(self.outputs[idx][key]), 'little', signed=c['bits']==16)
+                            channels.append(dict(slot=c['slot'], kind=c['kind'], channel=c['channel'], value=value))
+                        log.emit('DEVICE', 'IO', 'Station snapshot', slave=idx, id=station['station'].device.get('id'),
+                                 active=station['active'], host_failed=self.host_failed, channels=channels)
+                except Exception: log.exception('IO snapshot unavailable')
             return dict(session=session,request_id=request['request_id'],host_failed=self.host_failed,
                         stations=[dict(slave_index=i,values=[dict(index=k[0],subindex=k[1],data=v) for k,v in values.items()]) for i,values in self.outputs.items()])
 
@@ -140,6 +153,8 @@ class IORuntime:
             if self.stop.is_set() or item['busy_since'] is not None or not self._ready(item):return False
             inputs={signal:self.stations[idx]['values'][c['index'],c['subindex']] for signal,(idx,c) in item['links'].items() if SIGNALS[item['kind']][signal] in ('DO','AO')}
             item['busy_since']=now;model_time=item['steps']*DT
+        timing=item['timing']
+        begin=stamp() if timing else None
         try:
             outputs=item['adapter'].step(inputs,model_time,DT)
             with self.lock:
@@ -147,6 +162,7 @@ class IORuntime:
                 if not self.host_failed and not self.stop.is_set():
                     self._publish(item,outputs);item['steps']+=1
         except Exception as exc:
+            log.exception('IO model computation failed')
             with self.lock:
                 if not self.host_failed:
                     item['fault']=str(exc);self._diagnostic(item,'MODEL_CALCULATION_FAILED',str(exc))
@@ -155,6 +171,8 @@ class IORuntime:
                 elapsed=time.monotonic()-item['busy_since'];item['last_duration']=elapsed
                 if elapsed>DT:item['late_steps']+=1
                 item['busy_since']=None
+            if timing:
+                timing.add('io_step_and_publish',begin,stamp());timing.due()
         return True
 
     def _worker(self, item):

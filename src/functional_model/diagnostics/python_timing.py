@@ -1,5 +1,5 @@
 """Optional local-only timing: elapsed time and current thread CPU time."""
-import json
+from .logging import log
 import time
 
 
@@ -8,7 +8,8 @@ def stamp():
 
 
 class PythonTiming:
-    def __init__(self, axes):
+    def __init__(self, axes, model_id=None):
+        self.model_id = model_id
         self.axes = axes
         self.start = self.last = time.perf_counter_ns()
         self.metrics = {}
@@ -23,7 +24,7 @@ class PythonTiming:
         b['cpu_max_ms'] = max(b['cpu_max_ms'], cpu)
 
     def due(self):
-        if time.perf_counter_ns() - self.last >= 1_000_000_000:
+        if time.perf_counter_ns() - self.last >= log.periods['DEBUG'] * 1e9:
             self.flush('interval')
 
     def flush(self, reason):
@@ -33,8 +34,7 @@ class PythonTiming:
         for b in metrics.values():
             b['avg_ms'] = b.pop('total_ms') / b['count']
             b['cpu_avg_ms'] = b.pop('cpu_total_ms') / b['count']
-        print(json.dumps(dict(event='python-timing', reason=reason, axes=self.axes,
-            unix_ms=time.time_ns()/1e6, elapsed_s=(begin[0]-self.start)/1e9,
-            window_s=(begin[0]-self.last)/1e9, metrics=metrics), separators=(',', ':')), flush=True)
+        log.emit('DEBUG', 'CycleStats', 'Python model/IPC statistics', 'DEBUG', event='python-timing', reason=reason, axes=self.axes, model_id=self.model_id,
+                 elapsed_s=(begin[0]-self.start)/1e9, window_s=(begin[0]-self.last)/1e9, metrics=metrics)
         self.last = begin[0]
         self.add('timing_log', begin, stamp())

@@ -1,5 +1,6 @@
 from functional_model.cia402_drive.profile.codec import normalize_od_data_type
 from functional_model.runtime.provenance import source_hash
+from functional_model.diagnostics.logging import log
 import time
 import hashlib
 import json
@@ -100,6 +101,16 @@ class Model:
             if k in projected else self.adapter.read_sdo(*k, self.entries[k]['bits']//8)).hex()) for k in keys]
         for field in ('session', 'request_id'):
             if field in request: response[field] = request[field]
+        if log.due('DEVICE', ('axis', self.device['slave_index'])):
+            # Use existing OD values; never perform an SDO/FMI transaction to log.
+            try:
+                od = self.adapter.od
+                log.emit('DEVICE', 'Axis', 'Axis snapshot (raw OD units)', slave=self.device['slave_index'],
+                         id=self.device['id'], active=active, mode=od.read(0x6061,0),
+                         statusword='0x'+int.from_bytes(bytes.fromhex(result['data'])[:2], 'little').to_bytes(2,'big').hex(),
+                         target_position=od.read(0x607A,0), actual_position=od.read(0x6064,0),
+                         actual_velocity=od.read(0x606C,0), feedback_valid=result.get('feedback_valid',True))
+            except Exception: log.exception('Axis snapshot unavailable')
         return response
 
     def close(self):
@@ -140,6 +151,7 @@ class Model:
             except (DeviceRejectedException, KeyError, ValueError):
                 raise
             except Exception as exc:
+                log.exception('Axis access failed')
                 guard.detect('AXIS_MODEL_EXECUTION_FAILED', str(exc), restart=True)
                 return {'error': {'kind': 'sdo_abort', 'code': 0x08000000,
                                   'message': 'Model execution failed; manual restart required'}}
@@ -174,6 +186,7 @@ class Model:
             guard.detect('AXIS_ADAPTER_FAULT', str(exc))
             self.last_cycle = None
         except Exception as exc:
+            log.exception('Axis execution failed')
             guard.detect('AXIS_MODEL_EXECUTION_FAILED', str(exc), restart=True)
             self.last_cycle = None
         if guard.phase == 'normal' and guard.fault is None:

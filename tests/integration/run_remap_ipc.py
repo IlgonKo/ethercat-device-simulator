@@ -86,7 +86,7 @@ def main():
                         cwd=ROOT, env=env, capture_output=True, text=True, timeout=10)
                     assert result.returncode == 0, result.stdout+'\n'+result.stderr
                     assert 'IPC_REMAP_TEST' in result.stdout
-                    if case != 'delay': assert '"restart_required":true' in result.stderr
+                    if case != 'delay': assert '"restart_required":true' in (result.stdout + result.stderr)
                     print(next(line for line in result.stdout.splitlines() if line.startswith('IPC_REMAP_TEST')), flush=True)
                 except Exception:
                     log.seek(0); print(log.read()); raise

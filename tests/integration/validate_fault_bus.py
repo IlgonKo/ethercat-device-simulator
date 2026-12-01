@@ -56,7 +56,7 @@ def main():
                                               str(root/'model.sock')], env=env, stdout=slave_log, stderr=slave_log)
                     processes.append(slave)
                     deadline = time.monotonic()+10
-                    while 'CMMT_READY' not in (root/'slave.log').read_text():
+                    while 'Slave instances ready' not in (root/'slave.log').read_text():
                         check(slave.poll() is None and time.monotonic()<deadline, 'Slave startup failed')
                         time.sleep(.02)
                     master.open('fault-master')

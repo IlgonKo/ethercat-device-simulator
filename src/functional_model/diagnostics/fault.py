@@ -1,5 +1,5 @@
 """Axis-local diagnostics. Recovery is explicit; unexpected execution faults latch."""
-import json
+from .logging import log
 import time
 import uuid
 
@@ -15,7 +15,7 @@ class Diagnostic:
         self.log('detected')
 
     def log(self, event):
-        print(json.dumps(dict(event='diagnostic', action=event, **self.value)), flush=True)
+        log.diagnostic(self.value, event)
 
     def acknowledge(self):
         if self.value['history']['acknowledged_at'] is None:

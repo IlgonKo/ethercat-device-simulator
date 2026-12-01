@@ -1,4 +1,5 @@
 #pragma once
+#include "logging.h"
 #include <chrono>
 #include <iostream>
 #include <map>
@@ -30,7 +31,7 @@ class Timing {
 public:
     size_t axes=0;
     uint64_t ipc_failures=0;
-    explicit Timing(bool enabled):enabled_(enabled) {}
+    explicit Timing(bool enabled):enabled_(enabled || softesc::logging::on("DEBUG")) {if(enabled)softesc::logging::settings().debug=true;}
     bool enabled() const {return enabled_;}
     void add(std::string const& key,double ms) {if(enabled_)buckets_[key].add(ms);}
     void add(std::string const& key,TimingClock::time_point a,TimingClock::time_point b) {
@@ -43,14 +44,14 @@ public:
         for(auto const& [key,bucket]:buckets_)metrics[key]=bucket.value();
         auto unix_ms=std::chrono::duration_cast<std::chrono::milliseconds>(
             std::chrono::system_clock::now().time_since_epoch()).count();
-        std::cout<<nlohmann::json({{"event","simulator-timing"},{"reason",reason},
+        softesc::logging::emit("DEBUG","CycleStats","EtherCAT/IPC statistics",{{"event","simulator-timing"},{"reason",reason},
             {"unix_ms",unix_ms},{"elapsed_s",milliseconds(start_,now)/1000},
-            {"window_s",milliseconds(last_,now)/1000},{"axes",axes},
-            {"ipc_failures",ipc_failures},{"metrics",metrics}}).dump()<<std::endl;
+            {"window_s",milliseconds(last_,now)/1000},{"axes",axes},{"slaves",axes},
+            {"ipc_failures",ipc_failures},{"metrics",metrics}},"DEBUG");
         buckets_.clear(); ipc_failures=0; last_=now;
         // Report logging overhead in the next window (not inside frame_busy).
         add("timing_log",now,TimingClock::now());
     }
-    void due() {if(enabled_ && milliseconds(last_,TimingClock::now())>=1000)flush();}
+    void due() {if(enabled_ && milliseconds(last_,TimingClock::now())>=softesc::logging::settings().period*1000)flush();}
 };
 }

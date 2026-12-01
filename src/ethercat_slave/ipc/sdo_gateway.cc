@@ -1,4 +1,5 @@
 #include "sdo_gateway.h"
+#include "../diagnostics/logging.h"
 #include <cstring>
 #include <stdexcept>
 using namespace kickcat;
@@ -28,6 +29,21 @@ class GatewayMessage final: public AbstractMessage {
     std::shared_ptr<AbstractMessage> delegate_;
     cmmt::SdoGateway* gateway_;
     std::shared_future<json> pending_;
+    uint16_t index_=0;uint8_t sub_=0;bool write_=false;
+    void logReply(std::vector<uint8_t> const& raw) {
+        if(!softesc::logging::on("DEVICE") || raw.size()<P+4)return;
+        json fields={{"slave",gateway_?gateway_->slave_index:-1},{"object",softesc::logging::hex(index_,4)+":"+softesc::logging::hex(sub_,2)},
+            {"operation",write_?"write":"read"},{"command",softesc::logging::hex(raw[S],2)}};
+        if(raw[S]==0x80) {
+            uint32_t code=0;std::memcpy(&code,raw.data()+P,4);fields["abort_code"]=softesc::logging::hex(code,8);
+            softesc::logging::emit("DEVICE","SDO","SDO Abort",fields,"WARN");
+        } else {
+            auto len=reinterpret_cast<mailbox::Header const*>(raw.data())->len;
+            auto end=std::min(raw.size(),H+size_t(len));auto n=end>P?std::min(size_t(64),end-P):0;
+            fields["payload_hex"]=hex(raw.data()+P,n);fields["payload_truncated"]=end>P+64;
+            softesc::logging::emit("DEVICE","SDO","SDO response",fields);
+        }
+    }
     void abort(uint32_t code) {
         // Keep the complete mailbox buffer: ESC publishes only on last-byte write.
         if(data_.size()<P+4)data_.resize(P+4);
@@ -35,6 +51,7 @@ class GatewayMessage final: public AbstractMessage {
         reinterpret_cast<CoE::Header*>(data_.data()+H)->service=CoE::Service::SDO_REQUEST;
         data_[S]=0x80; // Full command byte, not only the 3-bit command field.
         for(unsigned i=0;i<4;++i)data_[P+i]=static_cast<uint8_t>(code>>(8*i));
+        logReply(data_);
         reply(std::move(data_));
     }
     void normalizeReplies() {
@@ -47,6 +64,7 @@ class GatewayMessage final: public AbstractMessage {
                 r[S]=0x80;
                 reinterpret_cast<mailbox::Header*>(r.data())->len=C+sizeof(CoE::ServiceData)+4;
             }
+            logReply(r);
             replies.push_back(std::move(r));
         }
         for(auto& r:replies)reply(std::move(r));
@@ -55,6 +73,15 @@ public:
     GatewayMessage(Mailbox* m,std::vector<uint8_t> raw,cmmt::SdoGateway* g,
                    std::shared_ptr<AbstractMessage> delegate):AbstractMessage(m),delegate_(std::move(delegate)),gateway_(g) {
         data_=std::move(raw);
+        if(data_.size()>=P) {
+            auto s=reinterpret_cast<CoE::ServiceData const*>(data_.data()+S);
+            index_=s->index;sub_=s->subindex;write_=s->command==CoE::SDO::request::DOWNLOAD;
+            if(softesc::logging::on("DEVICE"))softesc::logging::emit("DEVICE","SDO","SDO request",
+                {{"slave",gateway_?gateway_->slave_index:-1},{"object",softesc::logging::hex(index_,4)+":"+softesc::logging::hex(sub_,2)},
+                 {"operation",write_?"write":"read"},{"complete_access",bool(s->complete_access)},
+                 {"command",softesc::logging::hex(data_[S],2)},
+                 {"payload_hex",hex(data_.data()+P,std::min(size_t(8),data_.size()-P))}});
+        }
     }
     ProcessingResult process() override {
         if(data_.size()>=P && reinterpret_cast<CoE::ServiceData const*>(data_.data()+S)->complete_access) {
@@ -119,6 +146,7 @@ public:
             data_[S]=write?0x60:static_cast<uint8_t>(0x43|((4-size)<<2));
             std::fill(data_.begin()+P,data_.end(),0);
             if(!write)std::copy(value.begin(),value.end(),data_.begin()+P);
+            logReply(data_);
             reply(std::move(data_));
         } catch(std::exception const&) {abort(0x08000000);}
         return ProcessingResult::FINALIZE;
@@ -144,5 +172,5 @@ extern "C" std::shared_ptr<AbstractMessage> wrappedFactory(Mailbox* m,std::vecto
     auto copy=raw;
     auto delegate=originalFactory(m,std::move(raw));
     if(!delegate)return nullptr;
-    return std::make_shared<GatewayMessage>(m,std::move(copy),nullptr,std::move(delegate));
+    return std::make_shared<GatewayMessage>(m,std::move(copy),&it->second,std::move(delegate));
 }

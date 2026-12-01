@@ -222,3 +222,34 @@ Doc/                  Requirements, decisions, validation records and release no
 third_party/KickCAT/   Pinned upstream submodule
 build/ .cache/ results/ Local build, download and test outputs (not release source)
 ```
+
+## Runtime logs
+
+Logging has three independent categories. Edit `.env` and recreate the container with
+`bash scripts/docker/start.sh` to apply changes:
+
+```ini
+DEVICE_SIMULATOR_SYSTEM_LOGS=1
+DEVICE_SIMULATOR_DEVICE_LOGS=0
+DEVICE_SIMULATOR_DEBUG_LOGS=0
+DEVICE_SIMULATOR_DEVICE_LOG_PERIOD=1.0
+DEVICE_SIMULATOR_DEBUG_LOG_PERIOD=1.0
+DEVICE_SIMULATOR_LOG_FORMAT=text
+```
+
+- **System**: lifecycle, configuration summary, EtherCAT state/mapping changes, diagnostics and storage events.
+- **Device**: periodic axis/IO snapshots and event-driven SDO requests, responses and Abort codes.
+- **Debug**: periodic EtherCAT/IPC/model timing, full OD/PDO contract and exception detail.
+
+Periods are seconds and must be finite and positive when their category is enabled.
+Axis values are raw OD units; IO values are indexed by station, slot and channel.
+Snapshots read existing state and do not initiate SDO traffic or advance an FMU.
+Enabling Debug does not enable System or Device. Disabling logging never disables Fault handling.
+The default text format includes UTC timestamp, category, kind, process and run ID;
+use `json` for machine processing and the existing timing analysis scripts.
+`DEVICE_SIMULATOR_CYCLE_STATS_LOGS` remains a legacy fallback only when
+`DEVICE_SIMULATOR_DEBUG_LOGS` is absent. The new flag takes precedence.
+Docker keeps one combined stream with the existing 10 MB × 3 rotation.
+`bash scripts/docker/logs.sh` follows it. Process readiness does not imply EtherCAT OP or valid WKC.
+
+See [RF-023](Doc/RF/RF-023-runtime-logging.md) for scope and validation.

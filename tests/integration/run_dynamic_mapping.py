@@ -81,11 +81,11 @@ def main():
                                     env=env, cwd=ROOT, timeout=30, capture_output=True, text=True)
                                 if kind == 'logical':
                                     assert result.returncode == 0, result.stderr
-                                    assert 'PDO_MAPPING_RESTORE_INVALID' in result.stderr
+                                    assert 'PDO_MAPPING_RESTORE_INVALID' in (result.stdout + result.stderr)
                                     assert 'DYNAMIC_MAPPING_SELF_TEST' in result.stdout
                                 else:
                                     assert result.returncode != 0
-                                    assert 'Incompatible or corrupt mapping file' in result.stderr, result.stderr
+                                    assert 'Incompatible or corrupt mapping file' in (result.stdout + result.stderr), result.stdout + result.stderr
                                     assert files[0].read_bytes() == damaged
                                 print(f'STORAGE_STARTUP case={kind} passed')
                             finally:

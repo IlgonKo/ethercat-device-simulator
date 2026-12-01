@@ -1,4 +1,5 @@
 """Versioned, atomically replaced parameter snapshots; runtime state is excluded."""
+from functional_model.diagnostics.logging import log
 import hashlib
 import json
 import math
@@ -90,6 +91,7 @@ class ParameterStore:
         if validate: validate({(index, sub): value for index, sub, value in decoded})
         for index, sub, value in decoded:
             model.adapter.od.write(index, value, sub)
+        log.emit('SYSTEM', 'Storage', 'Parameters restored', id=model.device['id'], path=str(path))
         return True
 
     def save(self, model):
@@ -102,6 +104,7 @@ class ParameterStore:
         data = dict(schema_version=self.schema_version(model), identity=self.identity(model), values=model.parameter_values())
         data['checksum'] = self.checksum(data)
         target = self.path(model)
+        existed = target.exists()
         fd, temporary = tempfile.mkstemp(prefix='.' + target.name, dir=self.root)
         try:
             with os.fdopen(fd, 'w', encoding='utf-8') as stream:
@@ -114,3 +117,5 @@ class ParameterStore:
                 finally: os.close(directory)
         finally:
             Path(temporary).unlink(missing_ok=True)
+
+        log.emit('SYSTEM', 'Storage', 'Parameters saved' if existed else 'Parameters created', id=model.device['id'], path=str(target))

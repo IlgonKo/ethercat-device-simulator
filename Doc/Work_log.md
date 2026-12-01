@@ -1301,6 +1301,17 @@ Halt bit8 거부 예외 제거, FMU 전달 시에만 bit8 마스킹. OD 원본 �
 - 원본 모델 MIT 라이선스/고정 출처 안내, 별도 cylinder-manifest.json/SHA256SUMS-cylinder를 제공한다. 기존 태그·이미지·F-KR 자산·기존 체크섬은 유지한다.
 - README와 릴리즈 문서에 다운로드 경로·보충 자산·Linux 검증 범위를 반영했다. 신규 RF 기능 구현이 아니다.
 
+## 2026-11-30 — RF-023 로그 개선 완료
+
+- 사용자 합의 3개 독립 카테고리 System / Device / Debug 구현. RF 등록·구현 명시 요청을 유지보수 방침의 예외로 기록.
+- 기본 전체 OD/PDO JSON 덤프 제거, UTC/run ID/발생 프로세스/세부 종류 통일.
+- 축·IO 주기 스냅샷, SDO 요청/응답/Abort, EtherCAT 전환/매핑·영구 저장/진단 출력 분류.
+- 새 .env 스위치/주기와 legacy CYCLE_STATS_LOGS fallback; 기존 Fault/SDO/저장 계약 유지.
+- Docker 전체 회귀 및 실제 System/Device/Debug ON, 전체 OFF, 최종 System-only 운영 확인.
+- Motion Server 재기동·초기화 복원, 4 Slave OP/WKC 12/12, 축 3개 정지. 이동 명령 없음.
+- 운영 Loader 임시 설정을 .env에 보존. :dev 이미지 적용, v1.0 릴리즈 태그/이미지/FMU 유지.
+- 상세: [RF-023 검증](Validation/RF-023/validation-20261130.md).
+
 ## 2026-12-01 — TD-002 장시간 IO/FMU 시간 오차 원인 조사 및 등록
 
 - 사용자 보고: 두 Loader에서 `IO scheduler and FMU time differ` 발생 후 계산 정지, HMI에는 마지막 Unload 센서 상태가 정상처럼 유지됨.

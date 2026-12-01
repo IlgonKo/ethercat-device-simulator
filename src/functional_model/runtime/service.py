@@ -2,7 +2,8 @@ import argparse
 import json
 import os
 from contextlib import ExitStack
-from functional_model.configuration import load_config, load_environment
+from functional_model.diagnostics.logging import log, configure
+from functional_model.configuration import load_config, load_environment, read_env
 from functional_model.storage.parameter_store import ParameterStore
 from functional_model.diagnostics.python_timing import PythonTiming
 from functional_model.runtime.axis import Model
@@ -19,6 +20,8 @@ def main():
     p.add_argument('--socket')
     p.add_argument('--timing', action='store_true')
     args=p.parse_args()
+    configure("model", {**os.environ, **read_env(args.env_file)} if args.env_file else None)
+    if args.timing: log.enabled["DEBUG"] = True
     if not args.fixture_dir and not args.socket:p.error('Specify --fixture-dir or --socket')
     with ExitStack() as stack:
         if args.env_file or args.environment:
@@ -32,9 +35,14 @@ def main():
             model = Model()
             stack.callback(model.close)
             if args.fixture_dir: generate_fixture(model,args.fixture_dir)
-        print(json.dumps(model.describe()), flush=True)
+        devices = model.models if isinstance(model, ModelFleet) else [model]
+        for item in devices:
+            d = item.device
+            log.emit('SYSTEM', 'Configuration', 'Device configured', slave=d['slave_index'],
+                     id=d.get('id'), profile=d['type'], model=d.get('model'), modules=d.get('modules'))
+        if log.on('DEBUG'): log.emit('DEBUG', 'Contract', 'OD/PDO contract', 'DEBUG', contract=model.describe())
         timing = None
-        if args.timing:
+        if log.on("DEBUG"):
             models = model.models if isinstance(model, ModelFleet) else [model]
             timing = PythonTiming(len(models))
             for item in models: item.timing = timing

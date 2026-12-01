@@ -13,6 +13,7 @@
 #include "kickcat/EmulatedNetwork.h"
 #include "kickcat/Frame.h"
 #include "kickcat/helpers.h"
+#include "kickcat/OS/Linux/Socket.h"
 #include "kickcat/simulation/SimulatedSlave.h"
 #include "process_data/dynamic_mapping.h"
 #include "process_data/mapping_store.h"
@@ -83,7 +84,7 @@ int main(int argc,char** argv) {
             auto& d=mapping_diagnostics[i];
             if(code.empty()) {
                 if(d.is_null())return;
-                d["history"]["resolved_at"]=now;d["action"]="resolved";std::cerr<<d.dump()<<std::endl;d=nullptr;return;
+                d["history"]["resolved_at"]=now;d["action"]="resolved";softesc::logging::diagnostic(d,"resolved");d=nullptr;return;
             }
             if(!d.is_null() && d["definition"]["code"]==code && d["detail"]==detail)return;
             d={{"event","diagnostic"},{"action","detected"},{"diagnostic_id","mapping-"+std::to_string(i)+"-"+std::to_string(now)},
@@ -91,7 +92,7 @@ int main(int argc,char** argv) {
                {"source",{{"type","ethercat_slave"},{"index",i}}},
                {"history",{{"occurred_at",now},{"acknowledged_at",nullptr},{"resolved_at",nullptr}}},
                {"detail",detail},{"context",{{"operation_allowed",false}}}};
-            std::cerr<<d.dump()<<std::endl;
+            softesc::logging::diagnostic(d);
         };
         std::vector<std::shared_future<json>> pending(paths.size());
         std::vector<cmmt::TimingClock::time_point> pending_since(paths.size());
@@ -117,6 +118,7 @@ int main(int argc,char** argv) {
             slaves.push_back(std::make_unique<sim::SimulatedSlave>(sim::buildSlave(paths[i])));
             auto& sim=*slaves.back();
             auto const& spec=contracts[i];
+            cmmt::sdoGateways[sim.mailbox.get()].slave_index=int(i);
             escs.push_back(sim.esc.get());
 
             if(!sim.dictionary)throw std::runtime_error("Missing CoE dictionary");
@@ -196,6 +198,7 @@ int main(int argc,char** argv) {
                     auto status=current.pdo->isConfigOk();if(status!=StatusCode::ECAT_NO_ERROR)return status;
                     saving=true;store->save(ready);
                     mapping->activate(std::move(ready));
+                    softesc::logging::emit("SYSTEM","EtherCAT","PDO mapping activated",{{"slave",i},{"rx_bytes",uint16_t(rxSm.length)},{"tx_bytes",uint16_t(txSm.length)}});
                     mappingDiagnostic(i,"","");
                     return StatusCode::ECAT_NO_ERROR;
                 }catch(std::exception const& e){
@@ -473,19 +476,19 @@ int main(int argc,char** argv) {
             sim.slave->start();
             std::fill(sim.input.begin(),sim.input.end(),0);
         }
-        std::cout<<"CMMT_READY slaves="<<slaves.size()<<std::endl;
+        softesc::logging::emit("SYSTEM","Lifecycle","Slave instances ready",{{"slaves",slaves.size()}});
         auto previous_rx=cmmt::TimingClock::time_point{};
         auto fail_host=[&](std::string const& cause) {
             if(host_failed)return;
             host_failed=true;
             auto code=cause.find("TIMEOUT")!=std::string::npos?"MODEL_RESPONSE_TIMEOUT":"MODEL_HOST_DISCONNECTED";
             auto now=std::chrono::duration<double>(std::chrono::system_clock::now().time_since_epoch()).count();
-            std::cerr<<json({{"event","diagnostic"},{"action","detected"},
+            softesc::logging::diagnostic(json({{"event","diagnostic"},{"action","detected"},
                 {"diagnostic_id","host-"+std::to_string(now)},
                 {"definition",{{"code",code},{"level","fault"},{"title",code},{"description","Model Host unavailable; manual Docker restart required"},{"latching",true}}},
                 {"source",{{"type","model_host"},{"index",0}}},
                 {"history",{{"occurred_at",now},{"acknowledged_at",nullptr},{"resolved_at",nullptr}}},
-                {"detail",cause},{"context",{{"feedback_valid",false},{"restart_required",true}}}}).dump()<<std::endl;
+                {"detail",cause},{"context",{{"feedback_valid",false},{"restart_required",true}}}}));
         };
         auto pump=[&]() {
             if(!model.failure().empty())fail_host(model.failure());
@@ -561,12 +564,22 @@ int main(int argc,char** argv) {
             }
         };
         // Shared by the physical frame loop and NIC-free transition tests.
+        std::vector<int> loggedStates(slaves.size(),-1), loggedErrors(slaves.size(),-1);
         auto runRoutine=[&](size_t i) {
             auto& sim=*slaves[i];
                 uint16_t control=0;sim.esc->read(reg::AL_CONTROL,&control,sizeof(control));
                 bool wait_for_inactive=!fixed_io[i] && sim.slave->state()==State::PRE_OP && (control & 0x0f)==State::SAFE_OP
                     && !host_failed && (!inactive_confirmed[i] || pending[i].valid());
                 if(!wait_for_inactive)sim.slave->routine();
+                if(softesc::logging::on("SYSTEM")) {
+                    int state=sim.slave->state();uint16_t error=0;sim.esc->read(reg::AL_STATUS_CODE,&error,2);
+                    if(state!=loggedStates[i] || error!=loggedErrors[i]) {
+                        softesc::logging::emit("SYSTEM","EtherCAT","Slave state",{{"slave",i},
+                            {"previous",softesc::logging::stateName(loggedStates[i])},
+                            {"state",softesc::logging::stateName(state)},{"al_status_code",softesc::logging::hex(error,4)}},error?"WARN":"INFO");
+                        loggedStates[i]=state;loggedErrors[i]=error;
+                    }
+                }
         };
         if(std::string(argv[1]).rfind("--ipc-self-test-",0)==0) {
             auto scenario=std::string(argv[1]).substr(16);
@@ -657,7 +670,10 @@ int main(int argc,char** argv) {
             std::cout<<"IPC_REMAP_TEST scenario="<<scenario<<" frames="<<routed<<" blocked="<<blocked<<" passed"<<std::endl;
             return 0;
         }
-        auto [socket,unused]=createSockets(argv[1],"");
+        // Dedicated Linux NIC: avoid master helper's unconditional printf output.
+        auto socket=std::make_shared<Socket>();
+        socket->open(argv[1]);
+        softesc::logging::emit("SYSTEM","EtherCAT","NIC opened",{{"interface",argv[1]}});
         socket->setTimeout(std::chrono::milliseconds(has_io?1:10));
         while(running) {
             timing.due();
@@ -733,5 +749,5 @@ int main(int argc,char** argv) {
         }
         timing.flush("stop");
         return 0;
-    } catch(std::exception const& e) {timing.flush("error");std::cerr<<e.what()<<std::endl;return 1;}
+    } catch(std::exception const& e) {timing.flush("error");softesc::logging::emit("SYSTEM","Lifecycle",e.what(),json::object(),"ERROR");return 1;}
 }

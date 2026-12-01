@@ -1,5 +1,6 @@
 #pragma once
 #include "dynamic_mapping.h"
+#include "../diagnostics/logging.h"
 #include <nlohmann/json.hpp>
 #include <filesystem>
 #include <fstream>
@@ -54,7 +55,8 @@ public:
             uint16_t assign=pair.first==0x1600?0x1c12:0x1c13;
             candidate.write(assign,1,pair.first,true);candidate.write(assign,0,1,true);
         }
-        auto ready=candidate.prepare();candidate.activate(std::move(ready));mapping=std::move(candidate);return true;
+        auto ready=candidate.prepare();candidate.activate(std::move(ready));mapping=std::move(candidate);
+        softesc::logging::emit("SYSTEM","Storage","PDO mapping restored",{{"identity",identity_},{"revision",revision_},{"path",path_.string()}});return true;
     }
     void save(DynamicMapping::Configuration const& config) {
         json data={{"schema_version",1},{"identity",identity_},{"revision",revision_+1},
@@ -78,6 +80,7 @@ public:
             int rc=::fsync(dir);::close(dir);
             if(rc)error("Mapping directory sync after replace; commit uncertain");
             ++revision_;
+            softesc::logging::emit("SYSTEM","Storage","PDO mapping saved",{{"identity",identity_},{"revision",revision_},{"path",path_.string()}});
         }catch(...){if(fd>=0)::close(fd);::unlink(tmp.c_str());throw;}
     }
 };

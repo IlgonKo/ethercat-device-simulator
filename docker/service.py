@@ -13,6 +13,7 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'src'))
 from functional_model.configuration import load_environment
+from functional_model.diagnostics.logging import log, configure, settings as log_settings
 
 RUN = Path('/run/simulator')
 STATE = Path('/state')
@@ -23,16 +24,15 @@ def settings(env):
     nic = env.get('KICKCAT_INTERFACE', '')
     if not re.fullmatch(r'[A-Za-z0-9_.:-]{1,15}', nic):
         raise ValueError('KICKCAT_INTERFACE must name a dedicated Linux EtherCAT NIC')
-    timing = env.get('DEVICE_SIMULATOR_CYCLE_STATS_LOGS', 'false').lower()
-    if timing not in ('true', 'false', '1', '0'):
-        raise ValueError('DEVICE_SIMULATOR_CYCLE_STATS_LOGS must be true/false or 1/0')
+    enabled, _, _ = log_settings(env)
+    timing = enabled['DEBUG']
     timeout = int(env.get('DEVICE_SIMULATOR_SESSION_TIMEOUT', '0'))
     if timeout < 0:
         raise ValueError('DEVICE_SIMULATOR_SESSION_TIMEOUT must be >= 0')
     run_id = env.get('DEVICE_SIMULATOR_RUN_ID') or datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S')
     if not re.fullmatch(r'[A-Za-z0-9_-]{1,64}', run_id):
         raise ValueError('DEVICE_SIMULATOR_RUN_ID must contain 1-64 letters, digits, _ or -')
-    return nic, timing in ('true', '1'), timeout, run_id
+    return nic, timing, timeout, run_id
 
 
 def packet_owners(nic):
@@ -73,8 +73,8 @@ def write_status(event, processes, **extra):
     temporary = STATUS.with_suffix('.tmp')
     temporary.write_text(json.dumps(value), encoding='utf-8')
     temporary.replace(STATUS)
-    if event != 'ready':
-        print(json.dumps(value), flush=True)
+    if event != 'ready' and not (event == 'failed' and not extra):
+        log.emit('SYSTEM', 'Lifecycle', event, 'ERROR' if event in ('failed','model-failed') else 'INFO', **value)
 
 
 def healthcheck():
@@ -122,7 +122,10 @@ def main():
     result = 0
     lock = None
     try:
+        configure('supervisor')
         nic, timing, timeout, run_id = settings(os.environ)
+        os.environ['DEVICE_SIMULATOR_RUN_ID'] = run_id
+        log.run_id = run_id
         STATE.mkdir(parents=True, exist_ok=True)
         lock = (STATE / '.service.lock').open('a')
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -139,8 +142,7 @@ def main():
             model_command.append('--timing')
         if not args.validate_only:
             model_command += ['--socket', str(RUN / 'model.sock')]
-        print(json.dumps(dict(event='starting', run_id=run_id, interface=nic,
-                              timing=timing, timeout_seconds=timeout)), flush=True)
+        log.emit('SYSTEM', 'Lifecycle', 'Starting', interface=nic, debug=timing, timeout_seconds=timeout)
         processes['model'] = subprocess.Popen(model_command)
         deadline = time.monotonic() + 20
         while not stopping:
@@ -172,7 +174,7 @@ def main():
                 raise RuntimeError('Slave startup timeout')
             time.sleep(.05)
         started = time.monotonic()
-        print(json.dumps(dict(event='ready', run_id=run_id)), flush=True)
+        log.emit('SYSTEM', 'Lifecycle', 'Processes ready; EtherCAT OP not yet confirmed')
         while not stopping:
             if processes['slave'].poll() is not None:
                 raise RuntimeError(f'Slave exited: {processes["slave"].returncode}')
@@ -187,6 +189,7 @@ def main():
                 raise RuntimeError('Configured diagnostic timeout reached')
             time.sleep(.1)
     except Exception as exc:
+        log.exception('Supervisor failed')
         result = 1
         write_status('failed', processes, error=str(exc))
     finally:
