@@ -1,0 +1,67 @@
+{
+  "date": "2026-12-02",
+  "baseline_commit": "1c503861bf2025dc466e3c9dfb9d896c9a592f2f",
+  "result": "implementation_and_automated_validation_passed",
+  "production_deployment": "started_healthy_master_verification_pending",
+  "tests": {
+    "ctest": 7,
+    "unit": {
+      "total": 154,
+      "passed": 153,
+      "skipped": 1
+    },
+    "fkr_regression": 12,
+    "jog_speed": 10,
+    "coe_wire_variants": [
+      "linear",
+      "rotary"
+    ],
+    "io_fmu": 13,
+    "copley_fmu": 8,
+    "dynamic_mapping_and_mixed_motion": "passed",
+    "container_recreation_persistence": "passed"
+  },
+  "initial_velocity": {
+    "linear": {
+      "low_mm_s": 10,
+      "high_mm_s": 20
+    },
+    "rotary": {
+      "low_deg_s": 10,
+      "high_deg_s": 20
+    }
+  },
+  "parameter_schema": 4,
+  "auto_migration": false,
+  "image": "ethercat-device-simulator:td006",
+  "image_id": "sha256:83fd0498d76c99c4cbb4991e42bd34a8790e69e6cec173e25e5c9c8882e5f5f1",
+  "container_recreation_storage": "passed",
+  "artifacts": [
+    {
+      "mode": "linear",
+      "fmi": "3.0",
+      "platform": "x86_64-linux",
+      "artifact_sha256": "d30d01b7bd53df40be131c942a361491663a08b5b50df2f9e2575605f5ff62b1",
+      "source_sha256": {
+        "drive.hpp": "2342c939fa44aec7e23237245b7513fe8e4d70983a2cc8820765116681a4d1d9",
+        "fmi.cpp": "93a5c286096c3e0f402a9164b4e8fb570e849119c926bb115bb807ef2fa533bc",
+        "build-f-kr-cmmt-fmus.py": "3e7ddc1cd7b93bac9f1954fb81b91e12d1b2ee4bdd6d670360219cddd899d994"
+      }
+    },
+    {
+      "mode": "rotary",
+      "fmi": "3.0",
+      "platform": "x86_64-linux",
+      "artifact_sha256": "518fbc9ecbe9a28528d454304cb4730456d377f88f30756149f384c7f25c14da",
+      "source_sha256": {
+        "drive.hpp": "2342c939fa44aec7e23237245b7513fe8e4d70983a2cc8820765116681a4d1d9",
+        "fmi.cpp": "93a5c286096c3e0f402a9164b4e8fb570e849119c926bb115bb807ef2fa533bc",
+        "build-f-kr-cmmt-fmus.py": "3e7ddc1cd7b93bac9f1954fb81b91e12d1b2ee4bdd6d670360219cddd899d994"
+      }
+    }
+  ],
+  "production_container_changed": true,
+  "build_log_sha256": "44875e1d6dfe49d08514df034c3b590e7ef84e22fadf16d50e928cd1515805c7",
+  "production_container_id": "524916c27ebad6a1111cc83b607cfc4afbb376e01594e472c214a776eb96b7e0",
+  "previous_production_container_id": "207e4dd1da616738fa8b35e22a4a624334e29ee7c4018bc5f4624093a58536d0"
+}

@@ -30,9 +30,10 @@ RUN python3 scripts/models/build-copley-fmu.py --source docker/inputs/CopleyDriv
  && python3 scripts/models/package-io-fmus.py
 ENV PYTHONPATH=/workspace/src:/workspace
 RUN python3 -m unittest discover -s tests/unit -v \
- && python3 -m unittest tests.integration.test_f_kr_fmu -v \
+ && python3 -m unittest tests.integration.test_f_kr_fmu tests.integration.test_jog_speed -v \
  && python3 tests/integration/run_dynamic_mapping.py --axes 4 --motion \
  && python3 tests/integration/run_remote_io.py \
+ && python3 tests/integration/run_jog_sdo.py \
  && IO_TEST_FMU_DIR=/workspace/model_artifacts python3 -m unittest tests.integration.test_io_fmu -v \
  && COPLEY_TEST_FMU=/workspace/model_artifacts/CopleyDriveSim-linux.fmu python3 -m unittest tests.integration.test_copley_fmu -v \
  && python3 tests/integration/run_dynamic_mapping.py --axes 4 --fmu-dir /workspace/model_artifacts --storage-startup \

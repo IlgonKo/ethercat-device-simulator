@@ -79,6 +79,11 @@ class FKrFmuTests(unittest.TestCase):
                 for op in (3,-3):
                     self.tick(0);self.write(0x6060,op);self.write(0x60FF,0)
                     for cw in (6,7,15):self.tick(cw)
+                    if op == -3:
+                        native = self.axes[1]
+                        cap = min(abs(native.units.read(i,s)) for i,s in ((0x6081,0),(0x607F,0),(0x2183,12))
+                                  if native.units.read(i,s) != 0)
+                        native.od.write(0x2186,cap,5)  # TD-006: explicit High replaces legacy fraction.
                     self.write(0x60FF,100);self.tick(0x101f if op==-3 else 15,n=25)
                     self.write(0x60FF,-100);self.tick(0x102f if op==-3 else 15,n=80)
                     self.write(0x6060,1);self.tick(n=5)

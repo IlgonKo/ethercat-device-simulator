@@ -37,3 +37,32 @@ Compare with frozen Python using
 `PYTHONPATH=src:. python -m unittest tests.integration.test_f_kr_fmu -v`.
 Discrete status/mode must match each tick; numeric feedback and target readback
 must remain within one raw OD LSB, both before and after encoding.
+
+## TD-006 Jog velocity settings
+
+`jog_low_velocity` and `jog_high_velocity` are Float64 FMI inputs in m/s or
+rad/s. Defaults are 0.010/0.020 m/s for Linear and 10/20 deg/s converted to
+rad/s for Rotary. Both are finite, nonnegative magnitudes. The adapter exposes
+CMMT REAL SDOs 0x2186:02 and :05 (m/s or deg/s), independent of integer OD
+velocity resolution. They are SDO-only in this implementation; the existing PDO
+mapping is unchanged.
+
+The drive latches both values at an accepted Jog start. SDO changes are readable
+and saveable immediately but do not alter that run's speeds, even when switching
+Low/High during the run. Direction reversal alone does not start a new run.
+Neutral direction, Halt, Stop, Disable, Quick Stop, Fault or a mode change clears
+the run; existing deceleration and re-arm rules still apply. Zero is permitted
+as a configured speed. Motion limits still constrain the selected speed, but
+Profile Velocity no longer supplies explicit Low/High speeds.
+
+Bit 11 selects Low and bit 12 selects High; the existing High precedence when
+both are set is retained. Neither bit selects the legacy half-cap approximation,
+latched for that run. Timed two-phase jogging and vendor-complete selector
+semantics remain outside this change; do not claim equivalence to a full CMMT.
+
+New F-KR snapshots use schema 4; schema 3 is rejected at startup. The existing
+explicit offline storage migration tool can add the agreed defaults while
+preserving other values and making a backup. No automatic migration occurs.
+The frozen Python comparison configures matching High speed explicitly; the
+new Jog SDO/latching behavior is tested independently in
+`tests.integration.test_jog_speed` and `tests/integration/run_jog_sdo.py`.

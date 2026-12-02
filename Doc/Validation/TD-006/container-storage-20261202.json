@@ -1,0 +1,12 @@
+[
+  {
+    "phase": "save",
+    "result": "passed",
+    "output": "2026-12-02T05:10:52.146+00:00 INFO  SYSTEM [Storage] model run=standalone | Parameters created | id=\"jog-linear\" path=\"/state/jog-linear.json\"\n{\"phase\": \"save\", \"mode\": \"linear\", \"result\": \"passed\"}\n2026-12-02T05:10:52.257+00:00 INFO  SYSTEM [Storage] model run=standalone | Parameters created | id=\"jog-rotary\" path=\"/state/jog-rotary.json\"\n{\"phase\": \"save\", \"mode\": \"rotary\", \"result\": \"passed\"}\n"
+  },
+  {
+    "phase": "restore",
+    "result": "passed",
+    "output": "2026-12-02T05:10:53.247+00:00 INFO  SYSTEM [Storage] model run=standalone | Parameters restored | id=\"jog-linear\" path=\"/state/jog-linear.json\"\n{\"phase\": \"restore\", \"mode\": \"linear\", \"result\": \"passed\"}\n2026-12-02T05:10:53.342+00:00 INFO  SYSTEM [Storage] model run=standalone | Parameters restored | id=\"jog-rotary\" path=\"/state/jog-rotary.json\"\n{\"phase\": \"restore\", \"mode\": \"rotary\", \"result\": \"passed\"}\n"
+  }
+]

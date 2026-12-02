@@ -1,0 +1,62 @@
+{
+  "axes": [
+    {
+      "id": "virtual-axis-0",
+      "mode": "linear",
+      "schema_before": 3,
+      "schema_after": 4,
+      "existing_values_preserved": true,
+      "low": 0.01,
+      "high": 0.02,
+      "unit": "m/s"
+    },
+    {
+      "id": "virtual-axis-1",
+      "mode": "linear",
+      "schema_before": 3,
+      "schema_after": 4,
+      "existing_values_preserved": true,
+      "low": 0.01,
+      "high": 0.02,
+      "unit": "m/s"
+    },
+    {
+      "id": "virtual-axis-2",
+      "mode": "linear",
+      "schema_before": 3,
+      "schema_after": 4,
+      "existing_values_preserved": true,
+      "low": 0.01,
+      "high": 0.02,
+      "unit": "m/s"
+    }
+  ],
+  "before": {
+    ".service.lock": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "virtual-axis-1.json": "371b983167d21a77ebfc32bc9394cdf38b4a0d9194745ae49b8439145efc09ac",
+    "virtual-axis-0.json": "371b983167d21a77ebfc32bc9394cdf38b4a0d9194745ae49b8439145efc09ac",
+    "virtual-axis-2.json": "371b983167d21a77ebfc32bc9394cdf38b4a0d9194745ae49b8439145efc09ac",
+    "pdo-mappings/7669727475616c2d617869732d32.json.lock": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "pdo-mappings/7669727475616c2d617869732d32.json": "c22b9ffc4a2436bb4ec7176e9c095878584ca1c8283fd328f0a636fbd0f06095",
+    "pdo-mappings/7669727475616c2d617869732d31.json.lock": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "pdo-mappings/7669727475616c2d617869732d31.json": "55753174373c2be9d29d642e3abf0499802fb42ca0ccb4eedf732d05ea429b7a",
+    "pdo-mappings/7669727475616c2d617869732d30.json": "7fcb4f9c3f9eba170278415a7fe4e75dc9969bc05cf1a1c9476de2fd9ea4b732",
+    "pdo-mappings/7669727475616c2d617869732d30.json.lock": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "after": {
+    ".service.lock": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "virtual-axis-1.json": "24cc5b74b800469aa369623432dc3bc4b6d2091dd8b1aa22eecd30000b27f208",
+    "virtual-axis-1.json.schema3.bak": "371b983167d21a77ebfc32bc9394cdf38b4a0d9194745ae49b8439145efc09ac",
+    "virtual-axis-0.json": "24cc5b74b800469aa369623432dc3bc4b6d2091dd8b1aa22eecd30000b27f208",
+    "virtual-axis-2.json.schema3.bak": "371b983167d21a77ebfc32bc9394cdf38b4a0d9194745ae49b8439145efc09ac",
+    "virtual-axis-0.json.schema3.bak": "371b983167d21a77ebfc32bc9394cdf38b4a0d9194745ae49b8439145efc09ac",
+    "virtual-axis-2.json": "24cc5b74b800469aa369623432dc3bc4b6d2091dd8b1aa22eecd30000b27f208",
+    "pdo-mappings/7669727475616c2d617869732d32.json.lock": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "pdo-mappings/7669727475616c2d617869732d32.json": "c22b9ffc4a2436bb4ec7176e9c095878584ca1c8283fd328f0a636fbd0f06095",
+    "pdo-mappings/7669727475616c2d617869732d31.json.lock": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "pdo-mappings/7669727475616c2d617869732d31.json": "55753174373c2be9d29d642e3abf0499802fb42ca0ccb4eedf732d05ea429b7a",
+    "pdo-mappings/7669727475616c2d617869732d30.json": "7fcb4f9c3f9eba170278415a7fe4e75dc9969bc05cf1a1c9476de2fd9ea4b732",
+    "pdo-mappings/7669727475616c2d617869732d30.json.lock": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "pdo_mappings_unchanged": true
+}

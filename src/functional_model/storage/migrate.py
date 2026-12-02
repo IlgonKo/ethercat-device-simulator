@@ -1,4 +1,4 @@
-"""Explicit offline F-KR schema 1/2 -> 3 migration; never run at service startup."""
+"""Explicit offline F-KR schema 1/2/3 -> 4 migration; never run at service startup."""
 import argparse
 import json
 import os
@@ -33,21 +33,26 @@ def migrate_quick_stop(store, model, profile_velocity=None):
     if store.checksum(data) != digest:
         raise ValueError('Snapshot checksum mismatch')
     version = data['schema_version']
-    if type(version) is not int or version not in (1, 2):
-        raise ValueError('Expected schema 1 or 2')
+    if type(version) is not int or version not in (1, 2, 3):
+        raise ValueError('Expected schema 1, 2 or 3')
     if version == 1 and profile_velocity is None:
         raise ValueError('Schema 1 requires explicit profile velocity')
     if data['identity'] != store.identity(model):
         raise ValueError('Snapshot identity mismatch')
-    expected = set(model.parameter_values()) - {'605a:00', '6085:00'}
+    defaults = model.parameter_values()
+    expected = set(defaults) - {'2186:02', '2186:05'}
+    if version < 3: expected -= {'605a:00', '6085:00'}
     if version == 1:
         expected.remove('6081:00')
     if not isinstance(data['values'], dict) or set(data['values']) != expected:
         raise ValueError('Legacy parameter catalog mismatch')
     if version == 1:
         data['values']['6081:00'] = profile_velocity.to_bytes(4, 'little').hex()
-    data['values']['605a:00'] = '0200'
-    data['values']['6085:00'] = data['values']['6084:00']
+    if version < 3:
+        data['values']['605a:00'] = '0200'
+        data['values']['6085:00'] = data['values']['6084:00']
+    for key in ('2186:02', '2186:05'):
+        if key in defaults: data['values'][key] = defaults[key]
     data['schema_version'] = store.schema_version(model)
     data['checksum'] = store.checksum(data)
     # Use the normal strict loader to validate all existing values before touching

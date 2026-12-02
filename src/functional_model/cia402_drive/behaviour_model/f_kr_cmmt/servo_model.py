@@ -66,6 +66,7 @@ class VirtualCiA402Servo:
         self.stop_execution = None
         self.active_limits = None
         self.velocity_active = False
+        self.jog_execution = None
         self.velocity_rearm = False
         self.pp_armed = False
         self.homing_elapsed = 0.0
@@ -155,6 +156,7 @@ class VirtualCiA402Servo:
         self.pp_execution = None
         self.stop_execution = None
         self.velocity_active = False
+        self.jog_execution = None
         self.velocity_rearm = True
         self.pp_armed = False
         if self.homing_active:
@@ -216,6 +218,7 @@ class VirtualCiA402Servo:
                 self.pp_setpoint_ack = False
             if self.halt_active and self.applied_mode != 8:
                 self.velocity_rearm = True
+                self.jog_execution = None
                 if self._is_moving() and self.stop_execution is None:
                     decel = self.pp_execution.deceleration if self.pp_execution else self._read(0x6084)
                     self._begin_stop("halt", decel)
@@ -425,27 +428,25 @@ class VirtualCiA402Servo:
     def process_jog(self):
         cw = int(self._read(0x6040))
         positive, negative = bool(cw & 0x10), bool(cw & 0x20)
-        target = 0.0 if positive == negative else (1 if positive else -1) * self._jog_velocity_limit(cw)
-        self._process_velocity(target)
-
-    def _jog_velocity_limit(self, controlword):
-        profile_velocity = abs(float(self._read(0x6081)))
-        positive_limit = abs(float(self._read(0x607F)))
-        negative_limit = abs(float(self._read(0x2183, 0x0C)))
-        configured_limits = [
-            value for value in (profile_velocity, positive_limit, negative_limit)
-            if value > 0.0
-        ]
-        max_velocity = min(configured_limits) if configured_limits else 0.0
-
-        if controlword & (1 << 12):
-            speed_factor = 1.0
-        elif controlword & (1 << 11):
-            speed_factor = 0.25
-        else:
-            speed_factor = 0.5
-
-        return max_velocity * speed_factor
+        if positive == negative:
+            self.jog_execution = None
+            self._process_velocity(0.0)
+            return
+        if self.velocity_rearm:
+            return
+        if self.jog_execution is None:
+            low, high = self._read(0x2186, 2), self._read(0x2186, 5)
+            if any(not math.isfinite(v) or v < 0 for v in (low, high)):
+                raise ValueError('Invalid Jog velocity')
+            values = [abs(self._read(i, sub)) for i, sub in
+                      ((0x6081, 0), (0x607F, 0), (0x2183, 12))]
+            legacy = min((v for v in values if v > 0), default=0) * .5
+            self.jog_execution = low, high, legacy
+        low, high, legacy = self.jog_execution
+        velocity = high if cw & 0x1000 else low if cw & 0x800 else legacy
+        for limit in (abs(self._read(0x607F)), abs(self._read(0x2183, 12))):
+            if limit > 0: velocity = min(velocity, limit)
+        self._process_velocity((1 if positive else -1) * velocity)
 
     def _limit_jog_velocity_at_software_limit(self, target_velocity):
         target_velocity = float(target_velocity)
@@ -566,6 +567,7 @@ class VirtualCiA402Servo:
         if requested == self.applied_mode or self._is_moving():
             return
         self.applied_mode = requested
+        self.jog_execution = None
         self._last_mode_command = requested
         self.pp_execution = None
         self.pp_setpoint_ack = False
@@ -584,6 +586,7 @@ class VirtualCiA402Servo:
         self.pp_setpoint_ack = False
         self.pp_armed = False
         self.velocity_active = False
+        self.jog_execution = None
         self.velocity_rearm = True
         if self.homing_active:
             self.homing_referenced = False

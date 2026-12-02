@@ -1,4 +1,5 @@
 #include <fstream>
+#include <cstring>
 #include <thread>
 #include <chrono>
 #include <iostream>
@@ -10,14 +11,15 @@ using namespace kickcat;
 void require(bool condition,char const* message){if(!condition)throw std::runtime_error(message);}
 int main(int argc,char** argv) {
     try {
-        require(argc==4,"fixture manifest, contract and socket required");
+        require(argc==4 || argc==5,"fixture manifest, contract and socket required");
+        bool jog_test=argc==5;
         json manifest,spec; std::ifstream(argv[1])>>manifest; std::ifstream(argv[2])>>spec;
         AsyncModelClient client(argv[3]);
         require(client.request({{"op","describe"}})==spec,"contract mismatch");
         size_t axis=0;
         for(;axis<spec["devices"].size();++axis)
-            if(spec["devices"][axis]["device"]["model"]["type"]=="copley_drive_sim")break;
-        require(axis<spec["devices"].size(),"Copley axis required");
+            if(spec["devices"][axis]["device"]["model"]["type"]==(jog_test?"f_kr_cmmt":"copley_drive_sim"))break;
+        require(axis<spec["devices"].size(),"Requested test model required");
         auto sim=sim::buildSlave(manifest["slaves"][axis]);
         auto& gateway=cmmt::sdoGateways[sim.mailbox.get()];
         for(auto const& e:spec["devices"][axis]["contract"]["entries"])
@@ -67,6 +69,32 @@ int main(int argc,char** argv) {
             require(reinterpret_cast<mailbox::Header*>(r.data())->len==10,"Abort length");
             require(actual==code,"wrong abort code");
         };
+        if(jog_test) {
+            const bool rotary=spec["devices"][axis]["device"]["model"]["mode"]=="rotary";
+            auto bits=[](float value){uint32_t result;std::memcpy(&result,&value,4);return result;};
+            auto uploaded=[&](uint8_t sub){
+                auto r=exchange(0x2186,sub,0x40);
+                require(r[8]==0x43,"Jog upload not expedited 4-byte data");
+                uint32_t value=0;for(int i=0;i<4;++i)value|=uint32_t(r[12+i])<<(8*i);
+                return value;
+            };
+            for(uint8_t sub:{2,5}) {
+                float initial=(sub==2?10.f:20.f)*(rotary?1.f:.001f);
+                // Defaults are encoded from physical constants, not scaled integers.
+                if(!rotary)initial=sub==2?.010f:.020f;
+                require(uploaded(sub)==bits(initial),"Jog initial value mismatch");
+                float changed=(sub==2?30.f:40.f)*(rotary?1.f:.001f);
+                require(exchange(0x2186,sub,0x23,bits(changed))[8]==0x60,"Jog download rejected");
+                require(uploaded(sub)==bits(changed),"Jog download not retained");
+                aborted(0x2186,sub,0x23,bits(-1.f),0x06090030);
+                aborted(0x2186,sub,0x23,0x7fc00000,0x06090030);
+                aborted(0x2186,sub,0x2b,0,0x06070010);
+                require(uploaded(sub)==bits(changed),"Rejected Jog request changed OD");
+            }
+            require(exchange(0x6041,0,0x40)[8]==0x4b,"Slave stopped serving after Jog Abort");
+            std::cout<<"TD006_JOG_SDO_WIRE passed "<<(rotary?"rotary":"linear")<<"\n";
+            return 0;
+        }
         require(exchange(0x2000,1,0x2f,0)[8]==0x60,"restart clear failed");
         aborted(0x2000,1,0x2f,1,0x06010000);
         require(exchange(0x2000,1,0x40)[12]==0,"rejected write mutated OD");

@@ -15,6 +15,7 @@ struct Inputs {
     double position_min=-1, position_max=1;
     double positive_velocity_limit=.2, negative_velocity_limit=.2;
     double position_window=.00002, position_window_time=.02;
+    double jog_low_velocity=.010, jog_high_velocity=.020;
 };
 struct Outputs {
     uint16_t status_word=0x40;
@@ -27,7 +28,9 @@ public:
     Outputs out;
     enum State {Disabled, Ready, Switched, Enabled, Fault, QuickStop};
     State state=Disabled;
-    explicit Drive(double angular_scale=1): scale(angular_scale) {}
+    explicit Drive(double angular_scale=1): scale(angular_scale) {
+        if(scale!=1) {in.jog_low_velocity=10*scale;in.jog_high_velocity=20*scale;}
+    }
     void initialize() { out.mode_display=in.mode_request; }
     void step(double h) {
         if (!std::isfinite(h) || h<=0 || h>.1) throw std::invalid_argument("Invalid step size");
@@ -40,6 +43,9 @@ public:
             in.positive_velocity_limit<0 || in.negative_velocity_limit<0 ||
             in.position_window<0 || in.position_window_time<0 || in.position_min>in.position_max)
             throw std::invalid_argument("Invalid physical input bounds");
+        if (!std::isfinite(in.jog_low_velocity) || !std::isfinite(in.jog_high_velocity) ||
+            in.jog_low_velocity<0 || in.jog_high_velocity<0)
+            throw std::invalid_argument("Invalid Jog velocity");
         dt=h;cw=in.control_word;halt=(cw&0x100)!=0;
         const auto old=state; transition();
         if(state==QuickStop) {
@@ -52,7 +58,7 @@ public:
             if(stop==None && !halt && neutral()) rearm=false;
             if(!(cw&0x10)) {armed=true;ack=false;}
             if(halt && out.mode_display!=8) {
-                rearm=true;
+                rearm=true;jog_active=false;
                 if(moving() && stop==None) begin_stop(Halt,has_pp?pp.decel:in.profile_deceleration);
                 if(out.mode_display==1) reached=false;
             }
@@ -67,12 +73,22 @@ public:
                         velocity_step(target);break;
                     }
                     case -3: {
-                        bool pos=cw&0x10,neg=cw&0x20;
-                        double cap=0;
-                        for(double value:{std::abs(in.profile_velocity),std::abs(in.positive_velocity_limit),std::abs(in.negative_velocity_limit)})
-                            if(value>0 && (cap==0 || value<cap)) cap=value;
-                        const double factor=(cw&0x1000)?1:(cw&0x800)?.25:.5;
-                        velocity_step(pos==neg?0:(pos?1:-1)*cap*factor);break;
+                        const bool pos=cw&0x10,neg=cw&0x20;
+                        if(pos==neg) {jog_active=false;velocity_step(0);break;}
+                        if(rearm) break;
+                        if(!jog_active) {
+                            jog_low=in.jog_low_velocity;jog_high=in.jog_high_velocity;
+                            double cap=0;
+                            for(double value:{std::abs(in.profile_velocity),std::abs(in.positive_velocity_limit),std::abs(in.negative_velocity_limit)})
+                                if(value>0 && (cap==0 || value<cap)) cap=value;
+                            // Preserve the legacy unselected/two-phase approximation.
+                            // This TD implements explicit Low/High, not timed phases.
+                            jog_legacy=cap*.5;jog_active=true;
+                        }
+                        double velocity=(cw&0x1000)?jog_high:(cw&0x800)?jog_low:jog_legacy;
+                        for(double limit:{in.positive_velocity_limit,in.negative_velocity_limit})
+                            if(limit>0) velocity=std::min(velocity,limit);
+                        velocity_step((pos?1:-1)*velocity);break;
                     }
                     case 6: home_step();break;
                     case 8: csp_step();break;
@@ -97,7 +113,8 @@ private:
     uint16_t previous=0,cw=0;
     bool halt=false,has_pp=false,pp_active=false,ack=false,armed=false;
     bool velocity_active=false,rearm=false,has_limits=false,home_active=false,referenced=false;
-    bool reached=false,warning=false;
+    bool reached=false,warning=false,jog_active=false;
+    double jog_low=0,jog_high=0,jog_legacy=0;
     Stop stop=None;
     double eps() const {return 1e-9*scale;}
     bool moving() const {return std::abs(out.actual_velocity)>eps() || pp_active || home_active || velocity_active || stop!=None;}
@@ -133,13 +150,13 @@ private:
     }
     void cancel() {
         out.actual_velocity=0;pp_active=false;ack=false;has_pp=false;stop=None;
-        velocity_active=false;rearm=true;armed=false;
+        velocity_active=false;rearm=true;jog_active=false;armed=false;
         if(home_active)referenced=false;
         home_active=false;home_elapsed=0;window_count=0;window_elapsed=0;reached=false;
     }
     void apply_mode() {
         if(in.mode_request==out.mode_display || moving())return;
-        out.mode_display=in.mode_request;has_pp=false;ack=false;reached=false;has_limits=false;
+        out.mode_display=in.mode_request;has_pp=false;ack=false;reached=false;has_limits=false;jog_active=false;
     }
     void limits() {
         if(in.position_min>in.position_max) throw std::invalid_argument("Reversed limits");
@@ -155,7 +172,7 @@ private:
         decel=std::abs(decel);
         if(!std::isfinite(decel)||decel<=0)throw std::invalid_argument("Invalid stop deceleration");
         stop=kind;stop_decel=decel;pp_active=false;ack=false;armed=false;
-        velocity_active=false;rearm=true;
+        velocity_active=false;rearm=true;jog_active=false;
         if(home_active)referenced=false;
         home_active=false;home_elapsed=0;reached=false;
     }

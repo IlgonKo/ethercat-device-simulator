@@ -21,8 +21,14 @@ class FKrCmmtAdapter:
                    bit_size=16, access="rw", default=2)
         od.overlay(0x6085, name="Quick stop deceleration", data_type="uint32",
                    bit_size=32, access="rw", default=int(od.read(0x6084)))
-        # Expose Quick Stop settings independently of the default PDO mapping.
-        self.additional_od_keys = ((0x605A, 0), (0x6085, 0))
+        # CMMT REAL velocities are physical m/s (linear) or deg/s (rotary),
+        # independent of the integer profile-velocity resolution.
+        rotary = profile.description.preset == 'rotary_deg'
+        for sub, label, value in ((2, 'Low', 10.0 if rotary else .010),
+                                  (5, 'High', 20.0 if rotary else .020)):
+            od.overlay(0x2186, sub, name=f'Jog {label} velocity', data_type='float32',
+                       bit_size=32, access='rw', default=value)
+        self.additional_od_keys = ((0x605A, 0), (0x6085, 0), (0x2186, 2), (0x2186, 5))
         self.units = FKrUnits(od)
         self.od = od
         self.persistent_roles = profile.persistent_roles + tuple(
@@ -59,16 +65,25 @@ class FKrCmmtAdapter:
 
     @staticmethod
     def validate_parameters(values):
+        for sub in (2, 5):
+            FKrCmmtAdapter.validate_jog_velocity(values[0x2186, sub])
         if values[(0x607D, 1)] > values[(0x607D, 2)]:
             raise ValueError("Minimum position limit exceeds maximum")
         if values[(0x605A, 0)] != 2 or values[(0x6085, 0)] <= 0:
             raise ValueError("Invalid Quick Stop configuration")
+
+    @staticmethod
+    def validate_jog_velocity(value):
+        if not math.isfinite(value) or value < 0:
+            raise ValueError('Jog velocity must be finite and nonnegative')
 
     def write_sdo(self, index, subindex, payload):
         definition = self.od.definition(index, subindex)
         if len(payload) != definition.bit_size // 8:
             raise ValueError("SDO length mismatch")
         value = decode_od_value(definition.data_type, payload)
+        if index == 0x2186 and subindex in (2, 5):
+            self.validate_jog_velocity(value)
         if (index, subindex) == (0x6060, 0):
             self.validate_mode(value)
         elif index == 0x607D and subindex in (1, 2):
@@ -96,6 +111,7 @@ class FKrCmmtAdapter:
         values = {}
         for name, kind, index, sub in INPUTS:
             value = self.units.read(index, sub)
+            if index == 0x2186: self.validate_jog_velocity(value)
             if kind == 'Float64':
                 value = value / 1000 if name == 'position_window_time' else value * self.angular_scale
                 if name in ('positive_velocity_limit', 'negative_velocity_limit'): value = abs(value)
@@ -110,6 +126,8 @@ class FKrCmmtAdapter:
             position = self.od.read(0x6064)
             self.od.reset_non_pdo_configuration()
             self.od.reset_pdo_values()
+            for sub in (2, 5):
+                self.od.write_internal(0x2186, self.od.definition(0x2186, sub).default, sub)
             self.od.write_internal(0x607A, position)
             self.od.write_internal(0x6064, position)
         self._last_reset = reset
@@ -168,6 +186,7 @@ INPUTS = (
     ('position_max', 'Float64', 0x607D, 2), ('positive_velocity_limit', 'Float64', 0x607F, 0),
     ('negative_velocity_limit', 'Float64', 0x2183, 12), ('position_window', 'Float64', 0x6067, 0),
     ('position_window_time', 'Float64', 0x6068, 0),
+    ('jog_low_velocity', 'Float64', 0x2186, 2), ('jog_high_velocity', 'Float64', 0x2186, 5),
 )
 OUTPUTS = (('status_word', 'UInt16'), ('mode_display', 'Int8'),
            ('actual_position', 'Float64'), ('actual_velocity', 'Float64'))

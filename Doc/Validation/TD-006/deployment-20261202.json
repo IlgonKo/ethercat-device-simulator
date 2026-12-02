@@ -1,0 +1,104 @@
+{
+  "state": {
+    "virtual-axis-1.json": {
+      "schema": 4,
+      "low_m_s": 0.009999999776482582,
+      "high_m_s": 0.019999999552965164
+    },
+    "virtual-axis-0.json": {
+      "schema": 4,
+      "low_m_s": 0.009999999776482582,
+      "high_m_s": 0.019999999552965164
+    },
+    "virtual-axis-2.json": {
+      "schema": 4,
+      "low_m_s": 0.009999999776482582,
+      "high_m_s": 0.019999999552965164
+    }
+  },
+  "fmus": {
+    "FKrCmmtLinear-linux.fmu": "d30d01b7bd53df40be131c942a361491663a08b5b50df2f9e2575605f5ff62b1",
+    "FKrCmmtRotary-linux.fmu": "518fbc9ecbe9a28528d454304cb4730456d377f88f30756149f384c7f25c14da"
+  },
+  "published_jog_objects": {
+    "virtual-axis-0": [
+      {
+        "index": 8582,
+        "subindex": 2,
+        "name": "Jog Low velocity",
+        "type": "REAL",
+        "bits": 32,
+        "access": "rw",
+        "rx": false,
+        "tx": false,
+        "initial": "0ad7233c"
+      },
+      {
+        "index": 8582,
+        "subindex": 5,
+        "name": "Jog High velocity",
+        "type": "REAL",
+        "bits": 32,
+        "access": "rw",
+        "rx": false,
+        "tx": false,
+        "initial": "0ad7a33c"
+      }
+    ],
+    "virtual-axis-1": [
+      {
+        "index": 8582,
+        "subindex": 2,
+        "name": "Jog Low velocity",
+        "type": "REAL",
+        "bits": 32,
+        "access": "rw",
+        "rx": false,
+        "tx": false,
+        "initial": "0ad7233c"
+      },
+      {
+        "index": 8582,
+        "subindex": 5,
+        "name": "Jog High velocity",
+        "type": "REAL",
+        "bits": 32,
+        "access": "rw",
+        "rx": false,
+        "tx": false,
+        "initial": "0ad7a33c"
+      }
+    ],
+    "virtual-axis-2": [
+      {
+        "index": 8582,
+        "subindex": 2,
+        "name": "Jog Low velocity",
+        "type": "REAL",
+        "bits": 32,
+        "access": "rw",
+        "rx": false,
+        "tx": false,
+        "initial": "0ad7233c"
+      },
+      {
+        "index": 8582,
+        "subindex": 5,
+        "name": "Jog High velocity",
+        "type": "REAL",
+        "bits": 32,
+        "access": "rw",
+        "rx": false,
+        "tx": false,
+        "initial": "0ad7a33c"
+      }
+    ]
+  },
+  "container_id": "524916c27ebad6a1111cc83b607cfc4afbb376e01594e472c214a776eb96b7e0",
+  "image_id": "sha256:83fd0498d76c99c4cbb4991e42bd34a8790e69e6cec173e25e5c9c8882e5f5f1",
+  "health": "healthy",
+  "slaves_ready": 4,
+  "nic": "enp1s0",
+  "env_unchanged": true,
+  "master_op_verified": false
+}

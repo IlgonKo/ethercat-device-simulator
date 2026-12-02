@@ -1,6 +1,6 @@
 # TD-003 — F-KR 코어의 Controlword 0에 의한 Fault 해제
 
-- 상태: **수정·자동 검증·새 이미지 기동 완료 / Master 연동 시험 별도 진행**
+- 상태: **완료 / 수정·자동 검증·운영 연동 확인 완료**
 - 등록일: 2026-12-01
 - 책임: Soft ESC F-KR 동작 모델
 - 관련: [RF-015](../RF/RF-015-axis-model-semantics.md), [RF-018](../RF/RF-018-diagnostic-fault.md), [RF-022](../RF/RF-022-f-kr-cmmt-fmu.md), [ADR-008](../Design/ADR-008-diagnostic-fault.md)
@@ -37,3 +37,9 @@ Copley 실제 FMU는 Fault 원인을 해제한 뒤에도 Controlword 0으로 Fau
 수정 전 회귀 실패 및 수정 후 코어/Python 전체 명령 검사가 통과했다. 직선·회전 FMU 재빌드·FMI 검증과 단위 148개(147 통과/Windows 전용 1 제외), CTest 7개, 실제 FMU F-KR 12·IO 13·Copley 8개 및 Docker 통합 회귀가 완료됐다. [검증 기록](../Validation/TD-003/validation-20261201.md).
 
 사용자의 추가 요청으로 새 dev 이미지를 기동했다. 컨테이너 health, 4개 Slave 준비, 저장값 복원과 실행 FMU 해시를 확인했다. Motion Server도 별도 이미지 빌드·재기동 중이므로 사용자가 Master 연동 시험은 추후 별도로 진행하기로 결정했다. OP/WKC·Servo On·물리 Fault Reset 시험은 이번 완료 범위에 포함하지 않는다. 기존 상태 전이/공개 인터페이스는 유지한다. 수정 및 검증 근거는 이 문서를 포함하는 Git 변경 이력으로 추적한다.
+
+## 최종 평가 — 2026-12-02
+
+사용자가 Motion Server와 연동하여 하루 이상 운전 중임을 확인했다. Fault Reset 세부 동작도 현재 구현에 문제가 없는 것으로 최종 결론이 났으며, 12월 1일 상태가 전이되지 않은 원인은 드라이브 설정이었다고 확인했다. 이는 사용자 수동 검증 결과이며 기존 자동 시험과 구분한다.
+
+기존 코어 전체 명령·Reset/상태 전이·FMU 회귀 근거, 새 이미지 적용 확인, 사용자 연동/운전 및 Fault Reset 정상 확인을 종합하여 TD-003을 완료 처리한다. 12월 1일 기록의 연동 시험 별도 진행은 당시 상태이며 현재 보류 항목으로 남기지 않는다. Motion Server 소스는 이 작업에서 수정하지 않는다.

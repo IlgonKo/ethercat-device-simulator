@@ -10,8 +10,9 @@ DT Demo 완료 전에는 버그 및 이미 구현된 기능의 미비점만 TD�
 | --- | --- | --- | --- |
 | [TD-001](TD-001-sdo-abort-response.md) | KickCAT SDO Abort 명령 0x83로 인한 PySOEM PacketError | 보류 / 응답 래퍼 구현, 전체 완료 근거 대조 필요 | RF-002-1, RF-003 |
 | [TD-002](TD-002-io-fmu-time-drift.md) | IO 스케줄러/FMI 실행기 시간 계산 차이로 약 9시간 50분 후 모델 정지, 마지막 IO 값 유지 | 완료 / 수정·검증·운영 적용 완료 | RF-013; 회귀 영향 RF-017/022 |
-| [TD-003](TD-003-f-kr-fault-reset-latch.md) | F-KR 코어가 Controlword 0으로 Fault 해제 | 수정·자동 검증·새 이미지 기동 완료 / Master 연동 시험 별도 | RF-015/018/022 |
+| [TD-003](TD-003-f-kr-fault-reset-latch.md) | F-KR 코어가 Controlword 0으로 Fault 해제 | 완료 / 수정·자동 검증·사용자 운영 연동 확인 | RF-015/018/022 |
 | [TD-004](TD-004-stop-with-invalid-environment.md) | 잘못된 .env가 Docker 종료를 차단 | 완료 / 종료 경로 수정·검증 | RF-012 |
 | [TD-005](TD-005-user-facing-error-output.md) | 오류 시 내부 코드·Traceback 노출 및 설정 오류 안내 부족 | 등록 / 미착수 | RF-012/023 |
+| [TD-006](TD-006-jog-speed-od.md) | F-KR Jog Low·High OD 공개·속도 반영·저장 누락 | 구현·자동 검증·운영 기동 완료 / Master 확인 대기 | RF-015/022 |
 
 [작업 일지](../Work_log.md) · [RF 목록](../RF/README.md)

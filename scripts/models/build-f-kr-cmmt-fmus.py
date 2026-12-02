@@ -9,7 +9,8 @@ INPUTS=[('control_word','UInt16',0),('mode_request','Int8',1),('quick_stop_optio
  ('target_position','Float64',0),('target_velocity','Float64',0),('profile_velocity','Float64',.1),
  ('profile_acceleration','Float64',1),('profile_deceleration','Float64',1),('quick_stop_deceleration','Float64',1),
  ('position_min','Float64',-1),('position_max','Float64',1),('positive_velocity_limit','Float64',.2),
- ('negative_velocity_limit','Float64',.2),('position_window','Float64',.00002),('position_window_time','Float64',.02)]
+ ('negative_velocity_limit','Float64',.2),('position_window','Float64',.00002),('position_window_time','Float64',.02),
+ ('jog_low_velocity','Float64',.010),('jog_high_velocity','Float64',.020)]
 OUTPUTS=[('status_word','UInt16'),('mode_display','Int8'),('actual_position','Float64'),('actual_velocity','Float64')]
 def build(mode,folder):
  import fmpy
@@ -24,7 +25,9 @@ def build(mode,folder):
  mv=E.SubElement(xml,'ModelVariables')
  for vr,name,kind,causality,start in variables:
   attrs=dict(name=name,valueReference=str(vr),causality=causality,variability='continuous' if kind=='Float64' else 'discrete')
-  if start is not None:attrs['start']=str(start)
+  if start is not None:
+   if mode=='rotary' and name in ('jog_low_velocity','jog_high_velocity'): start *= 1000 * 3.141592653589793 / 180
+   attrs['start']=str(start)
   else:attrs['initial']='calculated'
   if kind=='Float64':attrs['unit']='s' if name=='position_window_time' else ('m/s2' if mode=='linear' else 'rad/s2') if 'acceleration' in name or 'deceleration' in name else ('m/s' if mode=='linear' else 'rad/s') if 'velocity' in name else ('m' if mode=='linear' else 'rad')
   E.SubElement(mv,kind,**attrs)

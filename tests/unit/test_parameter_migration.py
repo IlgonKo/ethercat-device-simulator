@@ -26,6 +26,7 @@ class ParameterMigrationTests(unittest.TestCase):
         data['values'].pop('6081:00')
         data['values'].pop('605a:00')
         data['values'].pop('6085:00')
+        for key in ('2186:02','2186:05'): data['values'].pop(key)
         data['checksum'] = self.store.checksum(data)
         self.path.write_text(json.dumps(data))
         self.original = self.path.read_bytes()

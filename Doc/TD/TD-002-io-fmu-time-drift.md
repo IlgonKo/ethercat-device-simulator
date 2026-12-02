@@ -109,3 +109,7 @@ doStep 실패 시 시간은 진행하지 않는다. doStep 성공 뒤 출력 읽
 ### 운영 확인의 범위 — 2026-12-01 정정
 
 위 운영 확인은 OP/WKC·Loader IO·축 정지/Fault 없음까지다. 3축은 0x0040(Switch On Disabled)이었으며 재연결 후 Servo On·0x0027 도달은 확인하지 않았다. Motion Server의 준비 전이 및 명시적 Enable 처리는 사용자가 별도 수정하고, Soft ESC의 현재 상태 전이는 유지한다. [ADR-008](../Design/ADR-008-diagnostic-fault.md)과 [검증 기록](../Validation/TD-002/validation-20261201.md)에 책임과 범위를 명시했다. TD-002의 해결 범위를 축 Enable 문제로 확대하지 않는다.
+
+## 완료 상태 재평가 — 2026-12-02
+
+기존 450만 스텝/실제 IO FMU 모델 시간 10시간 검증과 운영 Loader 응답·WKC 검증 근거를 재검토했다. 사용자도 현재 Motion Server 연동 후 하루 이상 운전 중임을 확인했다. 완료 상태를 유지하며 재개할 미해결 항목은 없다. 사용자 운전 확인을 에이전트가 추가 수집한 장시간 계측 결과로 표현하지 않는다.

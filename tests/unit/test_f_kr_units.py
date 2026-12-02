@@ -82,7 +82,7 @@ class QuickStopPersistenceTests(unittest.TestCase):
         self.store.save(self.model);path=self.store.path(self.model)
         data=json.loads(path.read_text());data.pop("checksum")
         data["schema_version"]=2
-        for key in ("605a:00","6085:00"):data["values"].pop(key)
+        for key in ("605a:00","6085:00","2186:02","2186:05"):data["values"].pop(key)
         data["checksum"]=self.store.checksum(data)
         path.write_text(json.dumps(data));original=path.read_bytes()
         with self.assertRaisesRegex(ValueError,"incompatible"):self.store.load(self.model)
