@@ -1,0 +1,15 @@
+{
+  "date": "2026-12-01",
+  "unit_tests": 14,
+  "passed": true,
+  "existing_target_state_before": "exited",
+  "actual_stop_remove": "passed",
+  "repeat_no_target": "passed",
+  "environment_sha256_unchanged": "d879d872eb483b678470cd303fe807d03b7831290fae8e7ebcf14e2531702013",
+  "state_files_metadata_unchanged": 11,
+  "other_container_id_running_unchanged": "4cd82ed4908829567e10f03bf7a74b02a5965612ba0bf3d7d07783f8850f1e52 true",
+  "isolated_running_container_stop_remove": "passed",
+  "isolated_bind_data_preserved": true,
+  "grace_period_seconds": 15,
+  "docker_timeout_option": "--timeout"
+}

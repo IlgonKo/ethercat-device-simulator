@@ -145,6 +145,12 @@ bash scripts/docker/logs.sh           # Ctrl+C stops log viewing only
 bash scripts/docker/stop.sh           # Stop; preserve persistent state
 ```
 
+Stopping does not validate or read the current .env. The stop script locates
+the existing simulator service using its Compose labels for this repository,
+so it also works after an invalid configuration edit or a container-name change.
+It preserves parameter files and data volumes. Startup still validates .env;
+the usual workflow is to stop, edit the configuration, and start again.
+
 After preparing the pinned build inputs, build without starting a container:
 
 ```bash

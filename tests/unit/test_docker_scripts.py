@@ -31,7 +31,9 @@ class DockerScriptTests(unittest.TestCase):
 import json,os,sys
 with open(os.environ['CALL_LOG'],'a') as f:f.write(json.dumps(sys.argv[1:])+'\\n')
 args=sys.argv[1:]
-if os.environ.get('FAKE_BUSY') and 'ps' in args: print('running-container')
+if 'ps' in args:
+    if 'FAKE_CONTAINER_IDS' in os.environ: print(os.environ['FAKE_CONTAINER_IDS'])
+    elif os.environ.get('FAKE_BUSY'): print('running-container')
 if os.environ.get('FAKE_FAIL') in args: sys.exit(9)
 ''')
         fake.chmod(0o755)
@@ -85,10 +87,60 @@ if os.environ.get('FAKE_FAIL') in args: sys.exit(9)
         self.assertEqual((self.root / '.env').read_bytes(), original)
 
     def test_stop_removes_only_service_without_volumes(self):
-        result, calls = self.run_script('stop.sh')
-        self.assertEqual(result.returncode, 0)
-        self.assertEqual(calls[-2][-2:], ['stop', 'simulator'])
-        self.assertEqual(calls[-1][-3:], ['rm', '-f', 'simulator'])
+        result, calls = self.run_script('stop.sh', FAKE_CONTAINER_IDS='existing-id')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(calls, [
+            ['ps', '-aq', '--filter', 'label=com.docker.compose.project.working_dir='+str(self.root),
+             '--filter', 'label=com.docker.compose.service=simulator',
+             '--filter', 'label=com.docker.compose.oneoff=False'],
+            ['stop', '--timeout', '15', 'existing-id'], ['rm', 'existing-id']])
+
+    def test_stop_ignores_invalid_missing_or_renamed_environment(self):
+        path = self.root / '.env'
+        # Even importing configuration or normalization would fail this test.
+        (self.root / 'scripts/docker/prepare-env.py').write_text('raise RuntimeError("must not run")')
+        for content in ('invalid config', None, 'DEVICE_SIMULATOR_CONTAINER_NAME=changed-name'):
+            with self.subTest(content=content):
+                if path.exists(): path.unlink()
+                if content is not None: path.write_text(content)
+                if self.log.exists(): self.log.unlink()
+                result, calls = self.run_script('stop.sh', FAKE_CONTAINER_IDS='original-id')
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(calls[-1], ['rm', 'original-id'])
+                self.assertEqual(path.read_text() if path.exists() else None, content)
+
+    def test_stop_with_no_target_is_idempotent(self):
+        result, calls = self.run_script('stop.sh', FAKE_CONTAINER_IDS='')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('already stopped', result.stdout)
+        self.assertEqual(len(calls), 1)
+
+    def test_stop_refuses_multiple_targets(self):
+        result, calls = self.run_script('stop.sh', FAKE_CONTAINER_IDS='first'+chr(10)+'second')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('Multiple', result.stderr)
+        self.assertEqual(len(calls), 1)
+
+    def test_stop_propagates_docker_failures_without_forced_cleanup(self):
+        for failed, count in [('ps',1), ('stop',2), ('rm',3)]:
+            with self.subTest(failed=failed):
+                if self.log.exists(): self.log.unlink()
+                result, calls = self.run_script('stop.sh', FAKE_CONTAINER_IDS='original-id', FAKE_FAIL=failed)
+                self.assertEqual(result.returncode, 9)
+                self.assertEqual(len(calls), count)
+                self.assertNotIn('Simulator stopped.', result.stdout)
+                self.assertTrue(all('--volumes' not in c and '-f' not in c for c in calls))
+
+    def test_start_still_rejects_invalid_configuration(self):
+        (self.root / '.env').write_text('KICKCAT_INTERFACE=enp1s0'+chr(10)+'DEVICE_SIMULATOR_BUS=invalid')
+        result, calls = self.run_script('start.sh')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(calls, [])
+
+    def test_stop_rejects_invalid_arguments_before_query(self):
+        result, calls = self.run_script('stop.sh', '--unknown')
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(calls, [])
 
     def test_validate_refuses_live_service(self):
         result, calls = self.run_script('validate.sh', FAKE_BUSY='1')

@@ -1355,3 +1355,18 @@ Halt bit8 거부 예외 제거, FMU 전달 시에만 bit8 마스킹. OD 원본 �
 - 사용자 요청으로 새 dev 이미지(21ece2e36d4a) 운영 기동. health/4 Slave/NIC/저장값 복원 및 실행 FMU 해시 확인. 로컬 model_artifacts도 갱신하고 이전 산출물을 build/td003/before-fmus에 보관했다.
 - Motion Server 빌드·재기동은 사용자가 별도 진행 중이며 연동 시험은 나중에 하기로 결정했다. OP/WKC·Servo On·물리 Fault/Reset은 확인하지 않았다.
 - [TD-003 검증 기록](Validation/TD-003/validation-20261201.md). 이전 상태 전이 책임 관련 문서 변경과 임시 파일은 보존했으며 커밋/푸시는 수행하지 않았다.
+
+## 2026-12-01 — TD-004 설정 오류와 독립적인 Docker 종료
+
+- 사용자 요청대로 TD-004 등록 후 stop.sh를 수정했다. 시작용 common.sh 및 .env 검증을 종료 경로에서 제거했다.
+- 저장소 working_dir·simulator 서비스·일반 서비스 Compose 라벨로 기존 대상을 조회한다. 15초 정지 후 컨테이너만 제거하고 볼륨/파라미터는 보존한다. 복수 대상 및 Docker 실패를 성공으로 숨기지 않는다.
+- Docker 스크립트 시험 14개 및 실제 Exited 컨테이너 정리/반복 종료, 격리된 running 컨테이너 종료 시험 통과.
+- 사용자 .env 해시와 state 11개 파일 메타데이터, 기존 Motion Server ID/실행 상태 유지 확인. 실제 binding 설정은 변경하지 않았다.
+- [TD-004](TD/TD-004-stop-with-invalid-environment.md)를 완료 처리하고 README에 종료·수정·재기동 절차와 종료 시 설정 미검증 원칙을 기록했다. 이미지 재빌드·재기동·커밋/푸시는 수행하지 않았다.
+
+## 2026-12-01 — TD-005 사용자 오류 출력 개선 등록
+
+- 사용자 요청으로 start.sh 설정 실패 시 내부 파일 경로·코드 행·Traceback이 그대로 표시되는 문제를 TD-005로 등록했다.
+- 기본 출력은 문제 설정 항목·원인·수정 안내 중심으로 하고, 상세 traceback은 기존 Debug 경로로 제공하는 방향 및 완료 기준을 기록했다.
+- 신호명 오타와 방향/자료형 불일치의 구분, 잘못된 로그 설정에서도 오류 보고 가능, 실패 종료 코드 및 기동 차단 유지가 검증 대상이다.
+- [TD-005](TD/TD-005-user-facing-error-output.md) 상태는 등록/미착수다. 구현·설정 변경·컨테이너 조작은 수행하지 않았다.
