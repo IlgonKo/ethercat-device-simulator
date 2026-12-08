@@ -13,6 +13,10 @@
 
 관리 API는 [RF-019](RF-019-parameter-management-api.md), 양방향 파라미터 동기화는 기존 [RF-009](RF-009-parameter-sync.md), 설정 revision·변경 이력은 [RF-020](RF-020-parameter-history.md)으로 이관한다. 이 항목들은 현재 RF-010 완료 조건에서 제외한다. 아래 과거 기록보다 이 범위가 우선한다.
 
+## 저장 메서드 보완 — 2026-12-07
+
+[TD-007](../TD/TD-007-parameter-save-method-lifecycle.md)은 0x2005 메서드 상태 전이 결함을 수정한다. 과거 RF-010의 파일 저장·복원 검증과 제조사 Ended/Error 유지 계약 검증을 구분한다. SDO Start 수락 이후 실제 파일 저장 완료를 Status=2/3으로 게시하며, Master의 명시적 Control=0 쓰기 전에는 Ready로 자동 복귀하지 않는다. 중복 Start는 재실행하지 않으며 Executing 중 초기화는 Abort 0x08000000이다. 저장 스키마·대상 OD·복원 정책은 변경하지 않는다. 구현 및 최신 연동 시험 근거는 TD-007을 참조한다.
+
 ## 완료 기준 및 근거
 
 - [x] 실제 SDO 변경·명시적 저장 후 컨테이너 재생성·Master 초기화 후 복원: F-KR 111, Copley 123 확인 후 원래 100으로 복원·저장.

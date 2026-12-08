@@ -56,9 +56,6 @@ class VirtualCiA402Servo:
         self._last_device_reset_command = int(
             self.od.read_role("device_reset_command")
         )
-        self._last_parameter_save_command = int(
-            self.od.read_role("parameter_save_command")
-        )
 
         self.applied_mode = int(self._read(0x6060))
         self.od.write_internal(0x6061, self.applied_mode)
@@ -78,12 +75,6 @@ class VirtualCiA402Servo:
         if device_reset_command != self._last_device_reset_command and device_reset_command == 1:
             self._apply_device_reset_response()
         self._last_device_reset_command = device_reset_command
-        parameter_save_command = int(self.od.read_role("parameter_save_command"))
-        if parameter_save_command != self._last_parameter_save_command and parameter_save_command == 1:
-            self.od.write_role("parameter_save_status", 0)
-            self.od.write_role("parameter_save_return_code", 0)
-            self.od.write_role("parameter_save_return_value", 1)
-        self._last_parameter_save_command = parameter_save_command
         # OD command writes never mutate an accepted PP execution.
         self._last_target_position_command = self._read(0x607A)
 

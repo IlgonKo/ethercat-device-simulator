@@ -16,7 +16,8 @@ cd "${PROJECT_ROOT}"
 command -v python3 >/dev/null || { echo "Python 3 is required to normalize .env." >&2; exit 1; }
 DEVICE_SIMULATOR_ENV_FILE="$(python3 "${SCRIPT_DIR}/prepare-env.py")"
 export DEVICE_SIMULATOR_ENV_FILE
-COMPOSE=(docker compose --project-directory "${PROJECT_ROOT}" -f "${PROJECT_ROOT}/compose.yaml" --env-file "${DEVICE_SIMULATOR_ENV_FILE}")
+# Keep relative paths and Compose ownership anchored at the repository root.
+COMPOSE=(docker compose --project-directory "${PROJECT_ROOT}" -f "${PROJECT_ROOT}/docker/compose.yaml" --env-file "${DEVICE_SIMULATOR_ENV_FILE}")
 # Explicit external FMU path preserves existing .env behavior. Otherwise use image artifact.
 if python3 - "$PROJECT_ROOT" <<'PY'
 import sys
@@ -26,6 +27,6 @@ from functional_model.configuration import read_env
 raise SystemExit(0 if read_env(root/'.env').get('DEVICE_SIMULATOR_FMU_DIR','').strip() else 1)
 PY
 then
-    COMPOSE+=(-f "${PROJECT_ROOT}/compose.external-fmu.yaml")
+    COMPOSE+=(-f "${PROJECT_ROOT}/docker/compose.external-fmu.yaml")
 fi
 "${COMPOSE[@]}" config --quiet

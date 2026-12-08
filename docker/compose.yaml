@@ -1,3 +1,5 @@
+# Use scripts/docker entrypoints, or pass --project-directory <repository-root>.
+# Build, env and volume paths are relative to that root.
 services:
   simulator:
     image: ethercat-device-simulator:dev

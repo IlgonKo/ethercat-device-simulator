@@ -82,3 +82,10 @@ Copley 소스 빌드와 FMU 회귀, Docker 이미지 빌드를 수행한다. NIC
 운영 컨테이너 교체는 이 구조 변경 작업에 포함하지 않는다.
 
 RF-022의 Python 비교 기준은 tests/reference에 보존한다. 제품 F-KR 어댑터는 FMI만 호출하고 C++ 코어를 model_sources에서 빌드한다. 기존 behaviour_model의 Python 파일은 제품 계산 fallback으로 사용하지 않는다.
+
+
+## 2026-12-08 — Docker Compose 배치 정리
+
+Motion Server의 Docker 정의/Compose 동거 구조를 참고하여 `docker/compose.yaml`과 `docker/compose.external-fmu.yaml`로 이동했다. Soft ESC는 단일 서비스이므로 기존 `docker/Dockerfile` 옆에 둔다. 실행 진입점은 `scripts/docker/`를 유지한다.
+
+공통 스크립트가 `--project-directory <저장소 루트>`를 명시하므로 `.env`, `build/compose.env`, 상대 state/FMU 경로, build context 및 Compose project 이름은 종전과 같다. 종료는 TD-004 원칙대로 설정을 읽지 않고 저장소 루트 working_dir 라벨로 컨테이너를 찾는다. 위치 이동 때문에 운영 컨테이너나 데이터를 재생성하지 않는다.

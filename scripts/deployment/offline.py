@@ -80,7 +80,7 @@ def export(args):
     # Tracked source plus this delivery tool/lock; exclude unrelated untracked files.
     tracked = output(['git', '-C', root, 'ls-files', '-z']).split('\0')
     extras = ['docker/dependency-inputs.json', 'docker/requirements-build.txt',
-              'docker/build-native.py', 'docker/inputs/.gitkeep', 'compose.external-fmu.yaml',
+              'docker/build-native.py', 'docker/inputs/.gitkeep', 'docker/compose.yaml', 'docker/compose.external-fmu.yaml',
               'scripts/docker/prepare-inputs.py', 'scripts/deployment/offline.py',
               'scripts/deployment/README.md', 'tests/unit/test_offline_bundle.py',
               'Doc/Validation/RF-012/offline-deployment-20261103.md',

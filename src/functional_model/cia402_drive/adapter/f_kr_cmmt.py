@@ -43,7 +43,6 @@ class FKrCmmtAdapter:
             folder = Path(os.environ.get('DEVICE_SIMULATOR_FMU_DIR', Path(__file__).resolve().parents[4] / 'model_artifacts'))
             artifact = folder / ('FKrCmmt' + mode.title() + '-linux.fmu')
         self._last_reset = int(self.od.read_role('device_reset_command'))
-        self._last_save = int(self.od.read_role('parameter_save_command'))
         self._previous_control_word = int(self.od.read(0x6040))
         self._last_csp_target = self.od.read(0x607A)
         signature = {name: (kind, 'input') for name, kind, _, _ in INPUTS}
@@ -131,11 +130,6 @@ class FKrCmmtAdapter:
             self.od.write_internal(0x607A, position)
             self.od.write_internal(0x6064, position)
         self._last_reset = reset
-        save = int(self.od.read_role('parameter_save_command'))
-        if save == 1 and save != self._last_save:
-            for role, value in [('parameter_save_status', 0), ('parameter_save_return_code', 0), ('parameter_save_return_value', 1)]:
-                self.od.write_role(role, value)
-        self._last_save = save
 
     def deactivate(self):
         # A valid disable step cancels accepted motion; no wall-time catch-up.

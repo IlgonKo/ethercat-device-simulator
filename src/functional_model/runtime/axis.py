@@ -45,6 +45,8 @@ class Model:
         self.source_hash = source_hash()
         self.fault_state = AxisFault(self.device['slave_index'], self.adapter.read_inputs())
         self.save_diagnostic = None
+        from device_descriptions.cmmt_as.parameter_save import ParameterSaveMethod
+        self.parameter_save = ParameterSaveMethod(self.adapter.od, self._prepare_save, self._save_completed)
 
     def describe(self):
         catalog = self.profile.esi_catalog
@@ -114,8 +116,25 @@ class Model:
         return response
 
     def close(self):
+        self.parameter_save.close()
         close = getattr(self.adapter, 'close', None)
         if close: close()
+
+    def _prepare_save(self):
+        if self.store is None:
+            raise OSError('No parameter storage is configured')
+        store = self.store
+        identifier, snapshot = store.snapshot(self)
+        return lambda: store.write_snapshot(identifier, snapshot)
+
+    def _save_completed(self, error):
+        if error is not None:
+            if self.save_diagnostic is None:
+                self.save_diagnostic = Diagnostic('PARAMETER_SAVE_FAILED', self.device['slave_index'],
+                                                 str(error), latching=False, level='alarm')
+        elif self.save_diagnostic:
+            self.save_diagnostic.resolve()
+            self.save_diagnostic = None
 
     def persistent_roles(self):
         return getattr(self.adapter, 'persistent_roles', self.profile.persistent_roles)
@@ -128,6 +147,7 @@ class Model:
                 for r in self.persistent_roles()}
 
     def dispatch(self, request):
+        self.parameter_save.poll()
         op = request['op']
         if op == 'exchange':
             return self.exchange(request)
@@ -207,20 +227,8 @@ class Model:
             payload = bytes.fromhex(request['data'])
             if len(payload) != entry['bits'] // 8:
                 raise ValueError('SDO length mismatch')
-            def save_parameters():
-                try:
-                    self.store.save(self)
-                except Exception as exc:
-                    if self.save_diagnostic is None:
-                        self.save_diagnostic = Diagnostic('PARAMETER_SAVE_FAILED', self.device['slave_index'],
-                                                          str(exc), latching=False, level='alarm')
-                    raise OSError(str(exc)) from exc
-                if self.save_diagnostic:
-                    self.save_diagnostic.resolve()
-                    self.save_diagnostic = None
-            save = save_parameters if self.store else None
             self.profile.description.write_sdo(self.adapter, index, sub, payload,
-                                              entry['access'], save)
+                                              entry['access'], self.parameter_save)
             return {}
         if op == 'cycle':
             payload = bytes.fromhex(request['data'])

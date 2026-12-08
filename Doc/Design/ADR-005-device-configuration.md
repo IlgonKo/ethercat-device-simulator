@@ -147,7 +147,7 @@ Compose가 루트 .env를 env_file로 전달한다. 장치 JSON 파일 마운트
 - 구성 예시는 [.env.example](../../.env.example). 기존 단일 축 시험 도구의 명시적 무설정 경로는 유지하지만 잘못된 .env에서 이 경로로 fallback하지 않는다.
 - RF-016에서 자체 모델을 src/functional_model/cia402_drive/behaviour_model/f_kr_cmmt로 이관했다. --model-root와 외부 Motion Server 스냅샷 런타임 의존은 제거했고, 기존 .env 및 영구 파라미터 identity는 유지한다.
 - 파라미터 저장 대상은 현재 모델의 NON_PDO_CONFIGURATION_OD_ROLES 20개다. PDO 목표값·운전 상태·명령/상태 객체는 저장하지 않는다. 전체 OD 영구화와 동일하지 않다.
-- 저장은 기존 CMMT SDO 0x2005:03=1, 0x2005:01=1 요청으로 수행하고 완료 후 명령을 0으로 해제한다. 선택값 1만 지원한다. PRE-OP에서도 PDO 진행 없이 저장한다. 파일 fsync·원자적 교체 후 성공 상태를 반환한다. 실패는 성공으로 응답하지 않으며 기존 fail-closed IPC 정책을 따른다. 정상 SDO Abort 오류 응답은 TD-001에서 해결한다.
+- 저장은 CMMT SDO 0x2005:03=1, 0x2005:01=1 요청으로 수행한다. 현행 메서드 계약은 [TD-007](../TD/TD-007-parameter-save-method-lifecycle.md)을 따른다: Ready(0) → Executing(1) → Ended(2)/Error(3), 명시적 Control=0 쓰기 후에만 Ready. 반복 Start는 재실행하지 않고 실행 중 초기화는 0x08000000 Abort로 거부한다. PRE-OP에서도 PDO 진행 없이 저장한다. 요청 시점 OD 사본을 파일 worker가 fsync·원자적 교체하고 실제 완료 뒤 결과를 게시한다. 파일 저장 실패는 메서드 Error와 저장 진단으로 처리하며 모델/Slave는 유지한다. SDO 쓰기 수락 응답 자체는 저장 완료를 의미하지 않는다.
 - 저장 루트에 프로세스 단독 잠금을 걸고, 각 축 ID.json에 스키마·호환 메타데이터·값·체크섬을 기록한다. 백업/이관/관리 API 및 실제↔가상 동기화의 완료 검증은 RF-010/009에 남긴다.
 - 실행 및 검증 절차: [RF-011](../RF/RF-011-device-configuration.md).
 

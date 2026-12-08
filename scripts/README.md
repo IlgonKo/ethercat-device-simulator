@@ -2,6 +2,8 @@
 
 ## Docker 운영 — Linux Edge PC
 
+Compose 정의는 `docker/compose.yaml`, 외부 FMU override는 `docker/compose.external-fmu.yaml`에 있다. `scripts/docker/common.sh`가 새 파일 위치와 저장소 루트 `--project-directory`를 함께 지정한다. 실행 명령과 `.env`·state 경로는 동일하다.
+
 Motion Server의 scripts/host/start.sh [--build], stop.sh 패턴을 참고했다. Simulator는 scripts/docker에 모은다. 어느 작업 디렉터리에서도 실행할 수 있으며 .env는 셸 코드로 실행하지 않고 prepare-env.py가 줄 연결을 처리해 build/compose.env로 정규화하고 Compose가 읽는다. 원본 .env는 변경하지 않는다. Python 3이 필요하다. 여러 줄 설정은 각 연결할 줄 끝에 역슬래시(\)가 필요하다. 정규화 파일은 생성물이며 직접 편집하지 않는다.
 
 ```bash

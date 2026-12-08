@@ -27,19 +27,12 @@ class CmmtAsDescription:
         preset = self.extensions['presets'][self.preset]
         self.parameters = SimpleNamespace(name=preset['name'], values=tuple(SimpleNamespace(**x) for x in preset['values']))
 
-    def write_sdo(self, adapter, index, sub, payload, access, save):
-        previous = adapter.read_sdo(index, sub, len(payload)) if access != 'wo' else None
+    def write_sdo(self, adapter, index, sub, payload, access, save_method):
+        if (index, sub) == (0x2005, 1):
+            if len(payload) != 1:
+                raise ValueError('SDO length mismatch')
+            save_method.control(payload[0])
+            return
+        if (index, sub) == (0x2005, 3):
+            save_method.selection()
         adapter.write_sdo(index, sub, payload)
-        # CMMT-specific save command; no PDO tick is needed in PRE-OP.
-        if save and (index, sub) == (0x2005, 1) and payload == b'\x01':
-            try:
-                if adapter.od.read(0x2005, 3) != 1:
-                    raise ValueError('Only parameter save selection 1 is supported')
-                save()
-            except Exception:
-                if previous is not None: adapter.write_sdo(index, sub, previous)
-                raise
-            for role, value in [('parameter_save_status', 0),
-                                ('parameter_save_return_code', 0),
-                                ('parameter_save_return_value', 1)]:
-                adapter.od.write_role(role, value)

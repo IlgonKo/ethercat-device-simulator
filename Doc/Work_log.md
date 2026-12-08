@@ -1394,3 +1394,26 @@ Halt bit8 거부 예외 제거, FMU 전달 시에만 bit8 마스킹. OD 원본 �
 - 기존 파라미터와 PDO 매핑을 보존하고 Jog Low/High 10/20 mm/s 두 항목만 추가했다. .env는 변경하지 않았다.
 - :td006 → :dev 적용 및 공식 start.sh 기동 완료. running/healthy, 4 Slave·enp1s0 준비, 저장값 복원·FMU 해시·Jog OD 공개 확인. 기동 오류 없음. OP/WKC·Master의 새 Jog 기능 검증은 아직 수행하지 않았다.
 - [운영 적용 결과](Validation/TD-006/deployment-20261202.json). 커밋·푸시는 수행하지 않았다.
+
+
+## 2026-12-07 — TD-007 CMMT 저장 메서드 상태 전이 수정
+
+- 사용자 보고 Control/Status/Selection/Result=1/0/1/0/1을 근거로 조사하여 장치 저장 코드와 F-KR 주기 처리의 Status=0 자동 기록 및 중복 Start 재저장을 확인했다.
+- [TD-007](TD/TD-007-parameter-save-method-lifecycle.md)에 계약을 등록하고, Ready → Executing → Ended/Error 유지 → 명시적 reset의 장치 메서드를 구현했다. 실행 중 reset은 0x08000000 Abort, 중복 Start는 재실행하지 않는다.
+- OD 사본 생성은 모델 요청 스레드, 실제 파일 IO는 worker로 분리했다. 파일 완료 뒤 단일 OD 결과를 게시하며 파일 실패는 모델/Slave 종료나 운전 Fault로 전환하지 않는다.
+- CTest 7, Python 204 중 203 통과/Windows 전용 1 제외 및 F-KR·Copley CoE 저장/Abort·CPX·동적 PDO·혼합 4축 회귀 통과. [검증 기록](Validation/TD-007/validation-20261207.md).
+- 사용자 준비 완료 후 state 백업·기존 이미지 보존, 새 이미지 운영 적용 healthy. .env·기존 3축 파일 보존. 실제 Motion Server API 검증은 버스 재연결의 실제 축 0 파라미터 재조회 실패로 진입 전 대기이며 별도로 기록했다.
+
+
+## 2026-12-08 — Docker Compose 파일 배치 정리
+
+- Motion Server의 docker/motion_server/compose.yaml 배치를 참고하여 Soft ESC 기본/외부 FMU Compose를 docker/compose.yaml 및 docker/compose.external-fmu.yaml로 이동했다. 기존 Dockerfile과 같은 디렉터리이며 scripts/docker 진입점은 유지한다.
+- common.sh 경로, 오프라인 묶음 포함 경로, 기존 스크립트 시험, README/배포 안내/프로젝트 구조 문서를 갱신했다. 저장소 루트 --project-directory를 유지하여 .env·state·외부 FMU·build context·Compose project/working_dir 라벨 기준이 바뀌지 않는다. stop.sh의 설정 미검증/기존 라벨 탐색도 유지한다.
+- 실제 Docker Compose 해석 결과가 이동 전후 동일함을 비교했다. 외부 FMU override의 상대 경로가 저장소 루트 기준으로 해석됨을 확인했다. 쉘 문법 검사, 관련 단위 시험 22개 및 다른 작업 디렉터리에서 status.sh 조회 통과.
+- 기존 컨테이너 ID·StartedAt 및 .env 해시 유지. 이미지 재빌드·운영 재시작·데이터 변경·커밋/푸시는 하지 않았다. 근거: build/compose-layout-20261208 (ignored).
+
+
+## 2026-12-08 — TD-007 수동 검증 확인 및 완료
+
+- 사용자가 남은 실제 저장 검증 완료를 확인하여 TD-007을 완료 처리했다. TD 목록·본문·검증 기록·정량 요약을 함께 갱신했다.
+- 실제 API 결과는 사용자 수동 확인이며 원본 로그/축별 횟수는 별도 수집하지 않았다. 2026-12-07 자동 시험과 재연결 실패 이력은 그대로 보존했다.

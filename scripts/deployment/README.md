@@ -21,7 +21,7 @@ Git 소스와 KickCAT submodule을 준비한다. 온라인 PC에서:
 ```bash
 git submodule update --init --recursive
 python3 scripts/docker/prepare-inputs.py --download
-# compose.yaml/docker/dependency-inputs.json의 두 이미지 digest를 docker pull로 준비
+# docker/compose.yaml 및 docker/dependency-inputs.json의 두 이미지 digest를 docker pull로 준비
 bash scripts/docker/build.sh
 ```
 
@@ -45,7 +45,7 @@ v1.0 기본 FMU는 이미지 안의 `/model_artifacts/`에 있다. F-KR 직선/�
 
 v1.0 버전 고정 이미지 이름은 `ethercat-device-simulator:1.0.0`이며 현재 검증한 이미지를 가리킨다. 공개 registry에는 게시하지 않는다. save/load 또는 오프라인 묶음으로 옮긴 다음 기존 실행 스크립트용으로 `docker tag ethercat-device-simulator:1.0.0 ethercat-device-simulator:dev`를 수행한다. [릴리즈 기록](../../Doc/Releases/v1.0.0.md).
 
-기존 `.env`에 `DEVICE_SIMULATOR_FMU_DIR=./model_artifacts`가 있으면 scripts/docker가 `compose.external-fmu.yaml`을 추가하여 외부 FMU를 계속 사용한다. 새 이미지에서 빌드한 내장 FMU를 쓰려면 다음 수동 전환 시 그 설정을 삭제/주석 처리한다. 기존 `.env`를 자동 변경하지 않는다. 직접 Compose를 호출하면서 외부 FMU를 사용하려면 `-f compose.yaml -f compose.external-fmu.yaml`을 명시해야 한다.
+기존 `.env`에 `DEVICE_SIMULATOR_FMU_DIR=./model_artifacts`가 있으면 scripts/docker가 `docker/compose.external-fmu.yaml`을 추가하여 외부 FMU를 계속 사용한다. 새 이미지에서 빌드한 내장 FMU를 쓰려면 다음 수동 전환 시 그 설정을 삭제/주석 처리한다. 기존 `.env`를 자동 변경하지 않는다. 직접 Compose를 호출하면서 외부 FMU를 사용하려면 저장소 루트에서 `python3 scripts/docker/prepare-env.py`로 환경 파일을 먼저 생성하고 `--project-directory "$PWD" -f docker/compose.yaml -f docker/compose.external-fmu.yaml --env-file build/compose.env`을 명시해야 한다.
 
 ## 오프라인 배포 묶음 생성
 

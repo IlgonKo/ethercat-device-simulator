@@ -107,6 +107,8 @@ class JogSpeedTests(unittest.TestCase):
                 self.write(m,2,30*unit);self.write(m,5,40*unit)
                 for sub,data in ((3,'0100'),(1,'01')):
                     self.assertEqual(dispatch_request(m,dict(op='write',index=0x2005,subindex=sub,data=data)),{})
+                from tests.helpers.parameter_save import wait_save
+                wait_save(m)
                 self.write(m,2,99*unit)
                 fresh=self.axis(mode);self.assertTrue(store.load(fresh))
                 self.assertAlmostEqual(self.read(fresh,2),30*unit,delta=1e-7)

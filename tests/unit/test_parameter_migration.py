@@ -71,6 +71,8 @@ class ParameterMigrationTests(unittest.TestCase):
         for index, sub, payload in ((0x6081, 0, (4321).to_bytes(4, 'little').hex()),
                                     (0x2005, 3, '0100'), (0x2005, 1, '01')):
             self.model.dispatch(dict(op='write', index=index, subindex=sub, data=payload))
+        from tests.helpers.parameter_save import wait_save
+        wait_save(self.model)
         self.model.adapter.od.write(0x6081, 9999)
         fresh = Model()
         self.addCleanup(fresh.close)

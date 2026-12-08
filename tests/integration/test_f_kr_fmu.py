@@ -148,15 +148,13 @@ class FKrFmuTests(unittest.TestCase):
         self.tick(15);self.tick(0x3f)
         self.assertTrue(self.axes[1].od.read(0x6041)&0x100)
 
-    def test_device_reset_and_save_od_response(self):
+    def test_device_reset_od_response(self):
         self.pair('linear');self.home()
         self.write(0x6060,3);self.tick(15);self.write(0x60FF,100);self.tick(n=10)
         for a in self.axes:a.od.write_role('device_reset_command',1)
         self.tick()
-        for a in self.axes:a.od.write_role('parameter_save_command',1)
-        self.tick()
-        for role in ('parameter_save_status','parameter_save_return_code','parameter_save_return_value'):
-            self.assertEqual(self.axes[0].od.read_role(role),self.axes[1].od.read_role(role))
+        # TD-007: saving is a device method, not a behaviour-model edge.
+        # Lifecycle tests exercise it through Model.dispatch and real storage.
 
     def test_rehoming_completes_in_one_valid_step(self):
         self.pair('linear');self.home()

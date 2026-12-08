@@ -94,7 +94,7 @@ class ParameterStore:
         log.emit('SYSTEM', 'Storage', 'Parameters restored', id=model.device['id'], path=str(path))
         return True
 
-    def save(self, model):
+    def snapshot(self, model):
         if self.lock is None:
             raise RuntimeError('Parameter storage lock is required')
         validate = getattr(model.adapter, 'validate_parameters', None)
@@ -103,12 +103,22 @@ class ParameterStore:
                       for r in model.persistent_roles()})
         data = dict(schema_version=self.schema_version(model), identity=self.identity(model), values=model.parameter_values())
         data['checksum'] = self.checksum(data)
-        target = self.path(model)
+        # Immutable bytes leave the OD/FMU thread; the worker never reads a model.
+        return model.device['id'], json.dumps(data, indent=2, allow_nan=False).encode('utf-8')
+
+    def save(self, model):
+        self.write_snapshot(*self.snapshot(model))
+
+    def write_snapshot(self, identifier, payload):
+        if self.lock is None:
+            raise RuntimeError('Parameter storage lock is required')
+        name(identifier, 'axis id')
+        target = self.root / (identifier + '.json')
         existed = target.exists()
         fd, temporary = tempfile.mkstemp(prefix='.' + target.name, dir=self.root)
         try:
-            with os.fdopen(fd, 'w', encoding='utf-8') as stream:
-                json.dump(data, stream, indent=2, allow_nan=False)
+            with os.fdopen(fd, 'wb') as stream:
+                stream.write(payload)
                 stream.flush(); os.fsync(stream.fileno())
             os.replace(temporary, target)
             if os.name != 'nt':
@@ -118,4 +128,4 @@ class ParameterStore:
         finally:
             Path(temporary).unlink(missing_ok=True)
 
-        log.emit('SYSTEM', 'Storage', 'Parameters saved' if existed else 'Parameters created', id=model.device['id'], path=str(target))
+        log.emit('SYSTEM', 'Storage', 'Parameters saved' if existed else 'Parameters created', id=identifier, path=str(target))

@@ -14,5 +14,6 @@ DT Demo 완료 전에는 버그 및 이미 구현된 기능의 미비점만 TD�
 | [TD-004](TD-004-stop-with-invalid-environment.md) | 잘못된 .env가 Docker 종료를 차단 | 완료 / 종료 경로 수정·검증 | RF-012 |
 | [TD-005](TD-005-user-facing-error-output.md) | 오류 시 내부 코드·Traceback 노출 및 설정 오류 안내 부족 | 등록 / 미착수 | RF-012/023 |
 | [TD-006](TD-006-jog-speed-od.md) | F-KR Jog Low·High OD 공개·속도 반영·저장 누락 | 구현·자동 검증·운영 기동 완료 / Master 확인 대기 | RF-015/022 |
+| [TD-007](TD-007-parameter-save-method-lifecycle.md) | 0x2005 저장 완료 상태·초기화·중복 실행 처리 누락 | 완료 (2026-12-08 사용자 수동 검증 포함) | RF-010 |
 
 [작업 일지](../Work_log.md) · [RF 목록](../RF/README.md)

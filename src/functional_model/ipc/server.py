@@ -10,11 +10,12 @@ def dispatch_request(model, request):
     # Axis runtime projects cycle failures as explicit Fault feedback.
     if request.get('op') not in ('read', 'write'):
         return model.dispatch(request)
-    from functional_model.cia402_drive.adapter.errors import DeviceRejectedException, SdoObjectNotFoundException
+    from functional_model.cia402_drive.adapter.errors import DeviceRejectedException, SdoObjectNotFoundException, SdoAbortException
     try:
         return model.dispatch(request)
     except (DeviceRejectedException, SdoObjectNotFoundException, KeyError, ValueError) as exc:
-        if isinstance(exc, DeviceRejectedException): code = 0x06010000
+        if isinstance(exc, SdoAbortException): code = exc.code
+        elif isinstance(exc, DeviceRejectedException): code = 0x06010000
         elif isinstance(exc, (SdoObjectNotFoundException, KeyError)): code = 0x06020000
         else: code = 0x06090030
         return {'error': {'kind': 'sdo_abort', 'code': code, 'message': str(exc)}}

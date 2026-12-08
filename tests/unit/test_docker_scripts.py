@@ -54,7 +54,8 @@ if os.environ.get('FAKE_FAIL') in args: sys.exit(9)
         self.assertIn('--wait', calls[2])
         for call in calls:
             self.assertIn(str(self.root / 'build/compose.env'), call)
-            self.assertIn(str(self.root / 'compose.yaml'), call)
+            self.assertIn(str(self.root / 'docker/compose.yaml'), call)
+            self.assertEqual(call[call.index('--project-directory') + 1], str(self.root))
 
     def test_failed_build_does_not_start_or_stop(self):
         result, calls = self.run_script('start.sh', '--build', FAKE_FAIL='build')
@@ -165,7 +166,7 @@ if os.environ.get('FAKE_FAIL') in args: sys.exit(9)
         self.log.unlink()
         result, calls = self.run_script('status.sh')
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertTrue(all(str(self.root / 'compose.external-fmu.yaml') in c for c in calls))
+        self.assertTrue(all(str(self.root / 'docker/compose.external-fmu.yaml') in c for c in calls))
 
 
 if __name__ == '__main__':

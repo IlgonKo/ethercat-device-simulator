@@ -1,4 +1,5 @@
 #include <fstream>
+#include <filesystem>
 #include <cstring>
 #include <thread>
 #include <chrono>
@@ -11,13 +12,14 @@ using namespace kickcat;
 void require(bool condition,char const* message){if(!condition)throw std::runtime_error(message);}
 int main(int argc,char** argv) {
     try {
-        require(argc==4 || argc==5,"fixture manifest, contract and socket required");
-        bool jog_test=argc==5;
+        require(argc>=4 && argc<=6,"fixture manifest, contract and socket required");
+        bool jog_test=argc==5 && std::string(argv[4])=="jog";
+        bool save_test=argc==6 && std::string(argv[4])=="save";
         json manifest,spec; std::ifstream(argv[1])>>manifest; std::ifstream(argv[2])>>spec;
         AsyncModelClient client(argv[3]);
         require(client.request({{"op","describe"}})==spec,"contract mismatch");
         size_t axis=0;
-        for(;axis<spec["devices"].size();++axis)
+        for(;!save_test && axis<spec["devices"].size();++axis)
             if(spec["devices"][axis]["device"]["model"]["type"]==(jog_test?"f_kr_cmmt":"copley_drive_sim"))break;
         require(axis<spec["devices"].size(),"Requested test model required");
         auto sim=sim::buildSlave(manifest["slaves"][axis]);
@@ -69,6 +71,50 @@ int main(int argc,char** argv) {
             require(reinterpret_cast<mailbox::Header*>(r.data())->len==10,"Abort length");
             require(actual==code,"wrong abort code");
         };
+        if(save_test) {
+            std::filesystem::path gate(argv[5]);
+            auto read=[&](uint8_t sub) {
+                auto r=exchange(0x2005,sub,0x40);
+                require(r[8]==(sub<=2?0x4f:0x4b),"wrong save OD upload width");
+                return unsigned(r[12])|(sub<=2?0u:unsigned(r[13])<<8);
+            };
+            auto write=[&](uint8_t sub,uint32_t value) {
+                require(exchange(0x2005,sub,sub<=2?0x2f:0x2b,value)[8]==0x60,"save write failed");
+            };
+            auto wait_status=[&](unsigned expected) {
+                for(unsigned i=0;i<2000;++i) {
+                    unsigned status=read(2);
+                    if(status==expected)return;
+                    require(status==1,"unexpected save terminal status");
+                    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+                }
+                throw std::runtime_error("save completion timeout");
+            };
+            auto count=[&](){unsigned n=0;std::ifstream(gate/"count")>>n;return n;};
+            write(1,0);require(read(2)==0,"initial Ready missing");write(3,1);write(1,1);
+            for(unsigned i=0;i<2000 && !std::filesystem::exists(gate/"started");++i)
+                std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            require(std::filesystem::exists(gate/"started"),"save worker did not start");
+            for(int i=0;i<10;++i){write(1,1);require(read(2)==1,"Executing not latched");}
+            require(count()==1,"duplicate execution while busy");
+            aborted(0x2005,1,0x2f,0,0x08000000);
+            require(read(1)==1 && read(2)==1,"busy reset changed method");
+            require(exchange(0x6041,0,0x40)[8]==0x4b,"mailbox blocked while saving");
+            std::ofstream(gate/"release").put('1');wait_status(2);
+            require(read(4)==0 && read(5)==1,"success result mismatch");
+            for(int i=0;i<10;++i){write(1,1);require(read(2)==2,"Ended not latched");}
+            require(count()==1,"duplicate execution after success");
+            write(1,0);require(read(1)==0 && read(2)==0,"reset did not reach Ready");
+            write(1,1);wait_status(3);require(read(4)==2004 && read(5)==0,"failure result mismatch");
+            for(int i=0;i<10;++i){write(1,1);require(read(2)==3,"Error not latched");}
+            require(count()==2,"duplicate execution after failure");
+            write(1,0);require(read(2)==0,"failure reset failed");write(1,1);wait_status(2);
+            require(count()==3 && read(4)==0 && read(5)==1,"retry did not succeed");
+            write(1,0);require(read(2)==0,"final reset failed");
+            require(exchange(0x6041,0,0x40)[8]==0x4b,"Slave unavailable after save tests");
+            std::cout<<"TD007_SAVE_SDO_WIRE passed "<<spec["devices"][axis]["device"]["model"]["type"]<<"\n";
+            return 0;
+        }
         if(jog_test) {
             const bool rotary=spec["devices"][axis]["device"]["model"]["mode"]=="rotary";
             auto bits=[](float value){uint32_t result;std::memcpy(&result,&value,4);return result;};

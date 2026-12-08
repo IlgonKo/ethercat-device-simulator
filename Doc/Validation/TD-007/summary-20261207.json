@@ -1,0 +1,47 @@
+{
+  "date": "2026-12-07",
+  "baseline_commit": "bcfc69a4c521bc7c504b126d62db36e5fbe61308",
+  "image": "sha256:d490ff8eab79bc06a033c3bf1568a2c271a2065827246facbf699bbad6118a9c",
+  "health": "healthy",
+  "env_sha256": "2621c2fa44dc3efcd91be21c49d562a306bbb8cd09741e9464060fab0597e660",
+  "env_unchanged": true,
+  "original_parameter_files_unchanged_after_deployment": {
+    "virtual-axis-1.json": true,
+    "virtual-axis-0.json": true,
+    "virtual-axis-2.json": true
+  },
+  "state_backup_sha256": "7edef2cd048e6e374d1211b179a69d16aa1ffccb6d9b597e3c3644ffd32b7fd2",
+  "test_suites": [
+    {
+      "tests": 161,
+      "seconds": 38.514
+    },
+    {
+      "tests": 22,
+      "seconds": 6.399
+    },
+    {
+      "tests": 13,
+      "seconds": 3.592
+    },
+    {
+      "tests": 8,
+      "seconds": 2.437
+    }
+  ],
+  "unit_skipped": 1,
+  "ctest_passed": 7,
+  "save_wire_models": [
+    "f_kr_cmmt",
+    "copley_drive_sim"
+  ],
+  "docker_build_passed": true,
+  "build_log_sha256": "d9b26de13dc9eca35a71b30701177c473d8ec734bb5faab301d7f53a8fd2aa60",
+  "api_test_previous_blocker": "blocked before parameter save: Motion Server bus reconnect failed; actual axis 0 PARAMETER_REFRESH_FAILED",
+  "api_test": {
+    "status": "user-confirmed manual verification complete",
+    "confirmed_on": "2026-12-08",
+    "raw_evidence_collected": false
+  },
+  "td_status": "complete"
+}

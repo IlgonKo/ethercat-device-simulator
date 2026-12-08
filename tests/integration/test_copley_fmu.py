@@ -177,6 +177,8 @@ class CopleyFmuTests(unittest.TestCase):
             m.dispatch(dict(op='write', index=0x6081, subindex=0, data=(1234).to_bytes(4,'little').hex()))
             m.dispatch(dict(op='write', index=0x2005, subindex=3, data='0100'))
             m.dispatch(dict(op='write', index=0x2005, subindex=1, data='01'))
+            from tests.helpers.parameter_save import wait_save
+            wait_save(m)
             snapshot = store.path(m).read_bytes()
             self.assertNotIn(b'artifact', snapshot)
             self.assertEqual(len(m.parameter_values()), 8)

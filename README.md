@@ -136,6 +136,11 @@ operating and initial conditions belong to each configured instance.
 
 ## Operation and updates
 
+Compose definitions live beside the Dockerfile in `docker/compose.yaml` and
+`docker/compose.external-fmu.yaml`. The `scripts/docker/` entrypoints select them
+and keep the repository root as the Compose project directory, so `.env`, state,
+external FMU paths and the build context keep their existing locations.
+
 Run from the repository root:
 
 ```bash
