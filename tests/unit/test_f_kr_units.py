@@ -42,6 +42,19 @@ class UnitBoundaryTests(unittest.TestCase):
         a.units.write(0x6064,.0123457)
         self.assertEqual(int.from_bytes(a.read_sdo(0x6064,0,4),'little',signed=True),12345)
 
+    def test_actual_velocity_correction_preserves_fractional_counts(self):
+        for variant in ("linear", "rotary"):
+            adapter = self.model(variant).adapter
+            for raw, expected in ((14.999999664723873, 15),
+                                  (15.75, 15), (20_000_000.75, 20_000_000)):
+                for direction in (1, -1):
+                    with self.subTest(variant=variant, raw=direction * raw):
+                        physical = direction * raw * adapter.units.scales[0x606C, 0]
+                        adapter.units.write(0x606C, physical)
+                        payload = adapter.read_sdo(0x606C, 0, 4)
+                        self.assertEqual(int.from_bytes(payload, 'little', signed=True),
+                                         direction * expected)
+
     def test_pv_physical_displacement_and_rotary_scaling(self):
         for mode in ("linear","rotary"):
             with self.subTest(mode=mode):

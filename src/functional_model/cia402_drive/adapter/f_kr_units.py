@@ -2,6 +2,10 @@
 import math
 
 
+_FLOAT32_UNIT_ROUNDOFF = 2.0 ** -24
+_MAX_VELOCITY_ROUNDOFF_COUNTS = 1e-3
+
+
 class FKrUnits:
     def __init__(self, od):
         self.od = od
@@ -23,6 +27,13 @@ class FKrUnits:
             raise ValueError("Nonfinite model output")
         # Remove floating-point noise at exact integer OD boundaries.
         nearest = round(raw)
-        if abs(raw-nearest) <= max(1e-9, abs(raw)*1e-14):
+        tolerance = max(1e-9, abs(raw) * 1e-14)
+        if (index, subindex) == (0x606C, 0) and -(2**31) <= nearest < 2**31:
+            # Every mode reports velocity here. Allow Float32 input roundoff,
+            # with a count-based cap to preserve fractional feedback at large values.
+            velocity_tolerance = min(abs(raw) * _FLOAT32_UNIT_ROUNDOFF,
+                                     _MAX_VELOCITY_ROUNDOFF_COUNTS)
+            tolerance = max(tolerance, velocity_tolerance)
+        if abs(raw - nearest) <= tolerance:
             raw = nearest
         self.od.write(index, raw, subindex)

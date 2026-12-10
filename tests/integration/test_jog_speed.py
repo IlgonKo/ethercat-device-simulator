@@ -37,6 +37,27 @@ class JogSpeedTests(unittest.TestCase):
     def velocity(self, m, expected):
         self.assertAlmostEqual(m.adapter.runner.get('actual_velocity'), expected, delta=1e-7)
 
+    def test_float32_jog_speed_matches_signed_velocity_txpdo(self):
+        m = self.axis()
+        velocity_offset = 0
+        for obj in m.adapter.profile.pdo_configuration.txpdo_objects():
+            if (obj.index, obj.subindex) == (0x606C, 0):
+                break
+            velocity_offset += obj.byte_length
+        else:
+            self.fail('0x606C:00 is missing from the TxPDO')
+
+        self.write(m, 2, .015)
+        self.write(m, 5, .030)
+        self.enable(m)
+        for controlword, expected in ((0x081f, 15), (0x082f, -15),
+                                      (0x101f, 30), (0x102f, -30)):
+            with self.subTest(controlword=hex(controlword)):
+                self.tick(m, controlword, 100)
+                self.velocity(m, expected / 1000)
+                payload = m.adapter.read_inputs()
+                self.assertEqual(struct.unpack_from('<i', payload, velocity_offset)[0], expected)
+
     def test_defaults_low_high_both_variants_and_profile_velocity_independence(self):
         for mode, low, high, scale in [('linear',.01,.02,1),('rotary',10,20,math.pi/180)]:
             with self.subTest(mode=mode):
