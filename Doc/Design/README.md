@@ -30,6 +30,7 @@ Soft ESC의 제품·구조·인터페이스·운영 경계에 대한 결정과 �
 | [ADR-010](ADR-010-project-layout.md) | 프로젝트 폴더 구조와 생성물 보관 | 채택 |
 | [ADR-011](ADR-011-v1-maintenance-policy.md) | v1.0 릴리즈 및 DT Demo 전 유지보수 경계 | 채택 |
 | [ADR-012](ADR-012-external-model-interface.md) | 외부 동작 모델 실행과 프로파일별 공통 어댑터 | 채택 · M3 목표 구조 |
+| [ADR-013](ADR-013-drive-model-interface.md) | CiA 402 Drive 동작 모델의 공통 입출력과 제어·상태 워드 | 채택 · M3 모델 계약 |
 
 M3의 모델 실행 위치·어댑터 구성·외부 모델 연결은 [ADR-012](ADR-012-external-model-interface.md)를 우선한다. v1.0의 로컬 실행 구성과 검증 근거는 기존 문서를 따른다.
 

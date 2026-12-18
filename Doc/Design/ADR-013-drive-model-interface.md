@@ -1,0 +1,167 @@
+# ADR-013 — CiA 402 Drive 동작 모델의 공통 입출력
+
+- **결정 상태** 채택 · 2026-12-18
+- **적용 범위** M3 외부 실행용 Drive 모델 · 구현 및 연동 검증 미착수
+- **통신 인터페이스** `interface_type = 0x0001` (CiA 402 Drive). 직선축과 회전축에 같은 코드를 사용한다. 전송 바이트는 Little Endian `01 00`이다.
+- **관련 문서** [ADR-012 외부 실행 구조](ADR-012-external-model-interface.md) · [프로젝트 계획](../project-plan.md)
+
+## 결정과 배경
+
+Soft ESC의 CiA 402 Drive 공통 어댑터와 Omniverse에서 실행하는 동작 모델 사이에 축당 **입력 17개와 출력 4개**를 정의한다. 방향은 동작 모델 기준이다. F-KR CMMT 직선축·회전축에 같은 변수명과 자료형을 적용한다. 이 계약은 Soft ESC 프로젝트의 모델 호환 기준이며, 표의 OD는 현행 CMMT 장치와 연결할 때의 대응 관계다.
+
+**Controlword와 Statusword는 각각 하나의 UInt16으로 전달한다(방안 A).** 드라이브 상태 전이, 명령 수락, 궤적 계산과 도달 판정을 동작 모델에서 함께 처리하기 위해서다. Enable, Fault, Moving 등의 비트를 별도 입출력 변수로 중복 정의하지 않는다.
+
+- Soft ESC는 장치별 단일 OD를 관리한다. 공통 어댑터가 OD 값을 모델 단위로 변환하고 `control_word`를 전달한다. 유효한 `status_word`와 나머지 피드백은 같은 축의 OD에 반영한다.
+- 동작 모델이 적용 모드에 따라 Controlword를 해석하고 Statusword를 구성한다. 제조사별 변수·단위·비트 의미 차이와 부족한 동작은 모델 측 Wrapper가 보완한다. Wrapper와 FMU는 같은 시뮬레이션 시간을 사용한다.
+- 모델 교체 시 Wrapper를 포함한 최종 동작을 기준으로 판단한다. Soft ESC의 EtherCAT 인터페이스, PDO 매핑 및 파라미터 저장 책임은 유지한다.
+
+## 필수 운전 모드
+
+| 모드 | 모드 값 | 주요 입력과 동작 |
+| --- | ---: | --- |
+| PP | 1 | 새 위치 지령 수락 시 목표 위치와 프로파일을 확보하고 궤적과 도달을 계산 |
+| PV | 3 | 부호 있는 목표 속도와 가감속에 따라 속도 운전 |
+| Jog | -3 | Controlword로 방향과 Low·High를 선택. 운전 중 선택 전환은 현재 운전에 반영하고 속도 설정값 변경은 다음 Jog 시작부터 적용 |
+| 가상 Homing | 6 | Controlword로 시작하고 현재 위치를 원점으로 설정한 뒤 완료와 참조 상태를 반환 |
+
+CSP(8)는 선택 기능이다. Jog 모드 값, Moving과 Referenced의 비트 배치는 현행 CMMT 호환 규칙을 따른다. 요청 모드와 실제 적용 모드는 구분한다.
+
+## 공통 입력 17개
+
+단위는 직선축 / 회전축 순서다. OD의 원시값과 모델 물리량 사이의 변환은 공통 어댑터가 담당한다.
+
+| 변수 | 자료형 | 관련 OD | 단위 | 의미 |
+| --- | --- | --- | --- | --- |
+| `control_word` | UInt16 | 0x6040 | — | 상태 전이, Fault Reset, 정지, 모드별 운전 명령 |
+| `mode_request` | Int8 | 0x6060 | — | 요청 운전 모드 |
+| `quick_stop_mode` | Int16 | 0x605A | — | Quick Stop 동작 방식. 기존 Option Code 값 유지 |
+| `target_position` | Float64 | 0x607A | m / rad | 목표 위치 |
+| `target_velocity` | Float64 | 0x60FF | m/s / rad/s | PV 목표 속도 |
+| `profile_velocity` | Float64 | 0x6081 | m/s / rad/s | 프로파일 속도 |
+| `profile_acceleration` | Float64 | 0x6083 | m/s² / rad/s² | 프로파일 가속도 |
+| `profile_deceleration` | Float64 | 0x6084 | m/s² / rad/s² | 프로파일 감속도 |
+| `quick_stop_deceleration` | Float64 | 0x6085 | m/s² / rad/s² | Quick Stop 감속도 |
+| `software_position_limit_min` | Float64 | 0x607D:01 | m / rad | 소프트웨어 위치 하한 |
+| `software_position_limit_max` | Float64 | 0x607D:02 | m / rad | 소프트웨어 위치 상한 |
+| `positive_velocity_limit` | Float64 | 0x607F | m/s / rad/s | 양의 방향 속도 한계의 크기 |
+| `negative_velocity_limit` | Float64 | 0x2183:0C | m/s / rad/s | 음의 방향 속도 한계의 크기 |
+| `position_window` | Float64 | 0x6067 | m / rad | 목표 위치 허용 범위 |
+| `position_window_time` | Float64 | 0x6068 | s | 허용 범위 유지 시간. 모델 시간 기준 |
+| `jog_low_velocity` | Float64 | 0x2186:02 | m/s / rad/s | Jog Low 속도 |
+| `jog_high_velocity` | Float64 | 0x2186:05 | m/s / rad/s | Jog High 속도 |
+
+## 공통 출력 4개
+
+| 변수 | 자료형 | 관련 OD | 단위 | 의미 |
+| --- | --- | --- | --- | --- |
+| `status_word` | UInt16 | 0x6041 | — | 드라이브 상태와 모드별 피드백 |
+| `mode_display` | Int8 | 0x6061 | — | 실제 적용 운전 모드 |
+| `actual_position` | Float64 | 0x6064 | m / rad | 현재 위치 |
+| `actual_velocity` | Float64 | 0x606C | m/s / rad/s | 현재 속도 |
+
+## Controlword와 Statusword의 공통 비트 정의
+
+[기존 F-KR CMMT 코어](../../model_sources/motor_controller/f_kr_cmmt/drive.hpp)의 비트 해석과 상태 전이를 기준으로 한다. B7 Reset의 상승 에지 처리만 아래 목표 규칙과 현행 코어를 구분한다. 비트 번호는 0부터 센다. 아래 CW는 `control_word`, SW는 `status_word`이며 모드별 비트는 `mode_display` 기준으로 해석한다. Jog, Moving, Referenced에는 CMMT 호환 규칙을 적용한다.
+
+| 비트 | CW 입력 | SW 출력 |
+| --- | --- | --- |
+| B0 | Switch On | Ready to Switch On |
+| B1 | Enable Voltage | Switched On |
+| B2 | Quick Stop 요청 시 0 | Operation Enabled |
+| B3 | Enable Operation | Fault |
+| B4 | PP New Set-point · Jog 양의 방향 · Homing 시작 | Voltage Enabled. F-KR 기본 상태값에서는 항상 0 |
+| B5 | Jog 음의 방향 | Quick Stop. Quick Stop Active에서 0 |
+| B6 | 필수 모드에서 미사용 | Switch On Disabled |
+| B7 | Fault Reset | Warning |
+| B8 | Halt | Moving |
+| B9 | 미사용 | Remote (선택) |
+| B10 | 미사용 | 모드별 도달·완료 |
+| B11 | Jog Low 선택 | Internal Limit Active |
+| B12 | Jog High 선택 | PP Set-point Acknowledge |
+| B13 | 미사용 | Following Error 등 모드별 확장 (선택) |
+| B14 | 미사용 | 제조사 확장 (선택) |
+| B15 | 미사용 | Referenced |
+
+- CW B4~B6의 PP·PV 동작은 현행 F-KR 범위에 한정한다. PP는 B4로 절대 위치 지령을 시작한다. B5·B6으로 이동 중 지령 교체나 상대 이동을 요청하는 동작은 제공하지 않는다. PV는 `target_velocity`를 사용한다.
+- SW B8은 속도가 0이어도 PP 실행·도달 판정 대기, 속도 운전, Homing 또는 감속 중이면 1이다. 방향 반전 중 순간 속도 0도 이동 중으로 처리한다.
+- SW B10은 PP에서 위치 도달, PV·Jog에서 운전 속도 도달, 가상 Homing에서 완료를 뜻한다. 속도 도달 시 B8과 B10이 함께 1일 수 있다. B12는 PP 수락에만 사용한다.
+- F-KR은 위치 한계 경고 시 SW B7과 B11을 함께 설정한다. 한계 제한만으로 Fault에 진입하지 않는다. 선택 비트는 필수 동작의 판정에 사용하지 않는다.
+
+## 드라이브 상태 전이
+
+SW의 기본 상태는 `status_word & 0x006F`로 판정한다. 예를 들어 `0x8027`은 원점 참조가 유효한 Operation Enabled다. SW B4를 Enable 완료 조건으로 요구하지 않는다.
+
+| 현재 상태 | 전이 조건 | 다음 상태 | SW 기본값 |
+| --- | --- | --- | --- |
+| 생성·재생성 | 위치·속도 0, 원점 미완료 | Switch On Disabled | 0x0040 |
+| Switch On Disabled | Shutdown | Ready to Switch On | 0x0021 |
+| Ready to Switch On | Switch On | Switched On | 0x0023 |
+| Switched On | Enable Operation | Operation Enabled | 0x0027 |
+| Operation Enabled | Disable Operation | Switched On | 0x0023 |
+| Switched On 또는 Operation Enabled | Shutdown | Ready to Switch On | 0x0021 |
+| Operation Enabled | Quick Stop | Quick Stop Active | 0x0007 |
+| Quick Stop Active | 옵션 2 감속 완료 | Switch On Disabled | 0x0040 |
+| Quick Stop Active | 감속 중 Switch On 또는 Shutdown 수신 | 각각 Switched On 또는 Ready to Switch On | 0x0023 또는 0x0021 |
+| Fault 이외 | Disable Voltage | Switch On Disabled | 0x0040 |
+| 드라이브 Fault 발생 | 운전 취소, Fault 유지 | Fault | 0x0008 |
+| Fault | 명시적 Fault Reset (CW B7 상승 에지) 성공 | Switch On Disabled | 0x0040 |
+
+F-KR의 상태 명령 판정 순서는 다음과 같다. 각 마스크는 상태 전이에만 사용하며 모드별 명령은 원래 CW에서 해석한다.
+
+1. 목표 규칙은 Fault 상태에서 CW B7의 새 상승 에지마다 한 번만 Reset을 시도하고 해당 계산의 다른 상태 전이를 건너뛰는 것이다. High 유지 중 재발한 Fault는 새 상승 에지까지 유지한다. 현행 F-KR 코어는 B7이 1인 계산마다 Reset을 판정하므로 [TD-009](../TD/TD-009-f-kr-fault-reset-rising-edge.md)로 변경을 추적한다. B7이 0이면 Fault는 CW가 0이어도 유지된다. 모델 실행 장애나 통신 장애는 이 Reset의 대상에서 제외한다.
+2. `(CW & 0x0087) == 0`을 Disable Voltage로 처리한다. Quick Stop Active에서는 이후 Switch On과 Shutdown만 상태 명령으로 받는다.
+3. Operation Enabled에서 `(CW & 0x0086) == 0x0002`이면 Quick Stop에 진입한다. 정지 상태에서 요청하면 같은 Step에서 감속이 완료되어 중간 상태가 관측되지 않을 수 있다.
+4. Shutdown은 `(CW & 0x0087) == 0x0006`, Switch On 또는 Disable Operation은 `(CW & 0x008F) == 0x0007`, Enable Operation은 `(CW & 0x008F) == 0x000F`로 판정한다. 표에 없는 일반 상태 명령은 현재 상태를 유지한다.
+
+기동과 Fault Reset 후에는 **0x0006 → 0x0007 → 0x000F**의 단계별 명령이 필요하다. Reset 후에는 B7을 내린다. Switch On Disabled에서 0x000F만 반복하거나 EtherCAT이 OP에 진입해도 Enable되지 않는다. 재Enable만으로 중단된 명령을 재실행하지 않는다.
+
+## 모드별 명령과 정지·재개
+
+- **모드 전환** — 정지 중에만 적용한다. 이동·감속 중 변경 요청은 현재 동작을 유지하며 예약하지 않는다. 정지 후에도 요청이 유지되면 그때 적용한다. 같은 모드 반복 수신으로 초기화하지 않는다.
+- **PP** — Enable·정지·원점 참조 유효 상태에서 B4가 0임을 확인한 후 새 0→1 전이를 수락한다. 위치 한계를 벗어난 목표는 거부한다. 수락하면 목표·속도·가감속·위치 한계를 확보하고 SW B12를 설정한다. CW B4를 내리면 Ack가 해제되고 이동은 계속된다. 이동 중 추가 요청은 예약하지 않으며 새 Ack를 만들지 않는다. 정지 후 새 시작 전이가 필요하다. 위치 윈도 안에서 정지하고 유지 시간을 채우면 SW B10을 설정한다.
+- **PV·Jog** — 원점 참조 전에도 현재 좌표의 위치 한계 내에서 허용한다. PV는 부호 있는 속도 지령을 추종하고 목표 0에서 감속 정지한다. Jog는 B4·B5 중 하나만 켜야 운전한다. 둘 다 켜거나 끄면 감속 정지한다. Low·High를 함께 선택하면 High가 우선한다. 둘 다 미선택인 경우 F-KR은 기존 호환 속도(프로파일 속도와 방향별 속도 한계 중 양수 최솟값의 절반, 모두 0이면 0)를 사용한다. 반전 시 0까지 감속 후 반대 방향으로 가속한다.
+- **위치 한계** — PV·Jog는 운전 시작 시 위치 한계를 확보한다. 한계 방향 운전을 차단하고 감속 정지한다. 중립을 거친 새 명령으로 반대 방향 복귀를 허용한다. 한계 해소와 유효한 새 운전으로 경고를 해제한다.
+- **가상 Homing** — Enable·정지 중 CW B4의 0→1로 시작하고 완료까지 유지한다. 진행 중에는 참조를 해제하고 완료 시 현재 위치를 좌표 0으로 설정하며 SW B10·B15를 설정한다. F-KR은 모델 시간 0.1초를 사용한다. 완료 전 B4 해제·Halt·Disable·Fault는 취소로 처리한다. 완료한 참조는 위치가 보존되는 Disable·모드 변경·일반 축 Fault Reset 후에도 유지한다.
+- **Stop·Halt** — 운전을 취소하고 감속 정지한 뒤 Enable을 유지한다. PP는 수락 시 확보한 감속도, PV·Jog는 정지 요청 시 감속도를 사용한다. Halt 해제만으로 재개하지 않는다. PP와 Homing은 새 시작 전이, PV는 속도 0, Jog는 방향 중립을 거친 새 운전 명령이 필요하다. 중단된 PP를 목표 도달로 보고하지 않는다.
+- **Quick Stop·Disable** — Quick Stop은 `quick_stop_mode = 2`를 지원하며 일반 감속 중에도 요청 시점의 `quick_stop_deceleration`으로 전환한다. Disable은 운전을 즉시 취소하고 F-KR은 속도를 0으로 처리한다. 정지 시작 뒤 감속도 설정을 변경해도 진행 중인 감속에는 영향을 주지 않는다.
+
+기준 구현과 회귀 근거는 [드라이브 코어 시험](../../tests/native/test_f_kr_drive.cpp), [FMU 동작 비교](../../tests/integration/test_f_kr_fmu.py), [Jog 속도 시험](../../tests/integration/test_jog_speed.py), [TD-003 Fault 유지](../TD/TD-003-f-kr-fault-reset-latch.md)에 있다.
+
+## Soft ESC 공통 어댑터의 짧은 신호 처리
+
+기본값은 축별 최신 Process Image다. Soft ESC의 CiA 402 공통 어댑터는 아래 두 비트만 전달 시간을 늘린다. UDP 통신 모듈은 CiA 402를 해석하지 않는다. Omniverse에 명령 FIFO나 별도 실행 Scheduler를 요구하지 않는다. 드라이브의 상태 전이와 명령 수락은 동작 모델이 결정한다.
+
+### Fault Reset — Master에서 동작 모델로 전달하는 CW B7
+
+1. 통신이 `ACTIVE`이고 복구 조건을 만족한 축에서 Master가 보낸 B7의 `0 → 1`을 검출한다. Master가 쓴 OD `0x6040`은 그대로 유지한다.
+2. 모델로 보내는 `control_word`에서 B7만 최소 **100 ms ON**으로 유지한다. 다른 비트와 모드·목표값은 최신값을 사용한다. Fault 해제 피드백을 기다리며 연장하거나 실패 시 자동 재시도하지 않는다.
+3. 이어서 모델 입력 B7을 최소 **100 ms OFF**로 유지한다. 재시도에는 Master의 새 상승 에지가 필요하다. 동일 High의 반복 수신은 새 요청이 아니다. 새 요청을 전달할 때도 OFF 구간을 확보한다.
+4. 통신 장애 시 축별 유지 상태와 대기 요청을 폐기한다. 재연결 후 이미 올라가 있는 B7로 Reset하지 않는다. 복구 후 Low를 확인하고 새 상승 에지를 기다린다.
+
+100 ms는 실제 경과 시간 기준의 초기 설계값이다. Time Gear로 배율을 적용하지 않는다. 모델의 입력 관측 주기와 통신 지연을 측정해 검증한다. 유지 구간 내 여러 재요청의 처리와 Master가 High를 장시간 유지할 때의 세부 동작은 구현 전 확정한다.
+
+### Homing Referenced — 동작 모델에서 Master로 전달하는 SW B15
+
+- Homing 중 현재 세션의 유효한 축 피드백에서 B15의 `1 → 0`을 실제로 관측하면 최초 OFF 반환을 포함해 **최소 3 EtherCAT 사이클** 동안 B15를 0으로 제공한다. 8 ms 주기에서는 24 ms다.
+- 유지 중에는 다른 비트와 피드백을 최신값으로 갱신한다. 유지 종료 후 최신 유효 B15를 반영한다. 여전히 0이면 그대로 둔다. 장치의 단일 Statusword OD를 통해 PDO와 SDO가 같은 값을 보도록 한다.
+- 처음부터 B15가 0인 경우 별도의 하강 전이를 만들지 않는다. 모델 출력에서 OFF를 관측하지 못했다면 Soft ESC가 시작 지령이나 시간만으로 OFF 또는 완료를 합성하지 않는다. 세션 장애 시 기존 유지 상태를 폐기하고 [ADR-012](ADR-012-external-model-interface.md)의 장애 정책을 적용한다.
+
+### 검증 근거와 한계
+
+| 대상 | 확인 사항 |
+| --- | --- |
+| Motion Server Fault Reset | B7 High가 2 PDO 교환 동안 유지된다. 8 ms 주기에서 약 16 ms이므로 20 ms 간격으로 최신 입력만 읽는 모델이 놓칠 수 있다. |
+| Motion Server Homing | 시작 시 B15가 0이면 이후 1을 확인한다. 1이면 0을 한 번 이상 관측한 뒤 1을 확인해야 한다. 운전 상태 진입 후 50 ms가 지나야 완료를 판정한다. |
+| PP | Master는 B12 Ack의 0 → 1 → 0을 확인한다. 어댑터가 Ack를 합성하지 않는다. |
+| PV·Jog·Remote I/O | 유지되는 최신 지령을 사용한다. 중간 속도값, 순간 Jog 및 I/O 펄스의 전부를 보장하지 않는다. CSP의 중간 위치 전달은 이번 결정에서 제외한다. |
+
+유지 시간은 관측 기회를 늘린다. Watchdog 정상이나 UDP 수신만으로 모델 계산 반영을 보장할 수 없다. 실제 연동에서 축별 B7 유지·재요청·단절, B15 OFF가 한 번만 도착하는 경우와 전혀 도착하지 않는 경우, 재Homing 및 Time Gear에 따른 변화를 검증한다. 모델 측 B7 상승 에지 처리는 [TD-009](../TD/TD-009-f-kr-fault-reset-rising-edge.md)에서 별도로 검증한다.
+
+## 적용 범위와 영향
+
+- [F-KR CMMT의 기존 구현](../../model_sources/motor_controller/f_kr_cmmt/README.md)에서 `quick_stop_option` → `quick_stop_mode`, `position_min` → `software_position_limit_min`, `position_max` → `software_position_limit_max`로 변경한다. 이름만 변경하며 기존 자료형과 OD 의미는 유지한다. 소프트웨어 위치 한계와 기구 한계를 구분한다.
+- M3 구현 시 직선축·회전축 FMU를 모두 재빌드하고 공통 어댑터의 바인딩을 함께 검증한다. 현행 v1.0 FMU에는 기존 변수명이 남아 있다.
+- 토크 지령과 실제 토크·가속도·전류·추종 오차·오류 코드·모터 온도는 선택 확장 대상이다. 기구 한계, 외력 및 부하 토크 등 물리 연동은 별도 범위다.
+- DT Only / Sync, Time Gear, Step 크기, EtherCAT 주기, 통신 감시 정보는 위 변수에 포함하지 않는다. 실행과 시간 관리, 전체 가상장치의 비동기 일괄 교환은 [ADR-012](ADR-012-external-model-interface.md)를 따른다. 최초 연결과 재연결에서 Omniverse가 현재 출력을 먼저 보낸다. Soft ESC는 첫 유효 출력 확인 후 `ACTIVE`부터 축당 입력 17개를 매 EtherCAT 주기에 다른 축 및 Remote I/O와 함께 전달한다. 축당 출력 4개는 같은 Simulation Step의 전체 출력 이미지가 유효할 때 함께 갱신한다. Time Gear 설정 경로는 미정이다.
+
+관련 동작의 기존 근거는 [RF-015](../RF/RF-015-axis-model-semantics.md), [RF-022](../RF/RF-022-f-kr-cmmt-fmu.md), [TD-006](../TD/TD-006-jog-speed-od.md)에 있다.

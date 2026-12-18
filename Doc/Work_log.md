@@ -1440,5 +1440,109 @@ Halt bit8 거부 예외 제거, FMU 전달 시에만 bit8 마스킹. OD 원본 �
 ## 2026-12-18 — M3 외부 동작 모델 실행 구조 합의
 
 - `main`의 `4ffccfe`에서 `feature/m3-external-model-runtime` 브랜치를 만들었다. [ADR-012](Design/ADR-012-external-model-interface.md)에 프로파일별 공통 어댑터와 모델별 Wrapper의 책임을 기록했다.
-- Sync는 실제·가상 병렬 지령을 유지한다. Orchestrator가 Omniverse와 직접 Time Gear를 설정·확인한다. 모델 실행에 DT Only / Sync를 전달하지 않는다.
+- Sync는 실제·가상 병렬 지령을 유지한다. Time Gear 설정 주체와 전달·확인 경로는 추후 검토한다. 모델 실행에 DT Only / Sync를 전달하지 않는다.
 - [프로젝트 계획](project-plan.md)에 단일 축 PP를 기준으로 공통 모델 계약의 필수·선택 기능을 정하는 논의안을 추가했다. 코드·운영 환경·기존 RF 완료 판정은 변경하지 않았다.
+
+## 2026-12-18 — M3 CiA 402 Drive 공통 입출력 합의
+
+- [ADR-013](Design/ADR-013-drive-model-interface.md)에 PP·PV·Jog·가상 Homing 필수 지원과 입력 17개·출력 4개를 기록했다. Controlword와 Statusword는 UInt16으로 전달하며 동작 모델이 해석·생성한다.
+- Quick Stop 방식과 소프트웨어 위치 상·하한의 입력명 변경을 반영했다. 직선축·회전축 FMU 재빌드와 외부 연동 검증은 M3 구현 시 진행한다. 이번 변경은 문서에 한정한다.
+
+## 2026-12-18 — M3 Drive 제어·상태 워드와 상태 전이 합의
+
+- [ADR-013](Design/ADR-013-drive-model-interface.md)에 F-KR CMMT의 CW·SW 비트 정의와 상태 판정, Enable·Disable·Quick Stop·Fault Reset, 모드별 수락·정지·재개 정책을 공통 규격으로 반영했다.
+- 기존 F-KR C++ 코어 시험과 Python 회귀 시험 26개(Fault 유지, 직선축·회전축 FMU 동작 비교, Jog 속도)가 통과했다. 현행 로컬 실행 기준이며 M3 외부 연동은 미검증이다. 코드와 FMU는 변경하지 않았다.
+- 추가로 코어에서 상태 6개와 16비트 Controlword 전체 조합(393,216건)의 한 Step 후 기본 상태를 전이표와 대조했다. 초기 속도 0.1 m/s, 모드 0, Step 8 ms 조건에서 모두 일치했다.
+
+## 2026-12-18 — M3 Drive 주기 데이터의 비동기 교환 합의
+
+- [ADR-012](Design/ADR-012-external-model-interface.md), [ADR-013](Design/ADR-013-drive-model-interface.md), [프로젝트 계획](project-plan.md)에 축별 최신 입력·출력 버퍼, N+1부터 결과 반영, 응답 지연 시 직전 상태 유지와 장기 미수신 감시 원칙을 기록했다.
+- 명령 수락·완료 판정은 동작 모델이 수행한다. Soft ESC 측 명령 큐와 이력 재생은 두지 않는다. 이 시점에는 전송 방식을 보류했다. 코드·FMU·운영 환경은 변경하지 않았다.
+
+## 2026-12-18 — M3 모델 주기 데이터 전송 합의 및 Time Gear 기록 정정
+
+- [ADR-012](Design/ADR-012-external-model-interface.md)에 UDP Unicast, 고정 구조 바이너리, 양방향 독립 비동기 송수신, 주기 데이터 재전송 제외, Session ID·Sequence Number 사용을 기록했다. 당시에는 패킷당 축 수와 상세 배치를 보류했다.
+- 기존 기록에서 Orchestrator와 Omniverse 간 Time Gear 직접 설정을 확정한 표현을 정정했다. 설정 주체, 전달 경로와 적용 확인 방법은 추후 검토한다.
+
+## 2026-12-18 — M3 전체 가상장치 Process Image 일괄 전송 합의
+
+- [ADR-012](Design/ADR-012-external-model-interface.md)에 방안 B를 채택했다. 모든 가상 Drive와 Remote I/O가 방향별로 한 이미지와 공통 헤더를 공유한다. 같은 EtherCAT 주기의 입력과 같은 Simulation Step의 출력을 각각 일괄 교환한다.
+- 기본은 이미지당 UDP 데이터그램 하나다. 크기 초과로 분할하더라도 수신 측은 완전한 이미지만 적용하고, 일부가 누락되면 직전 유효 이미지를 유지한다.
+- [ADR-013](Design/ADR-013-drive-model-interface.md)과 [프로젝트 계획](project-plan.md)을 갱신했다. 축당 17개 입력·4개 출력은 유지한다. 상세 패킷 형식, 모델 계산 장애 격리와 Time Gear 설정은 미정이다.
+
+## 2026-12-18 — M3 Process Image 구성 단위 확정
+
+- [ADR-012](Design/ADR-012-external-model-interface.md)와 [프로젝트 계획](project-plan.md)에 동작 모델 인스턴스별 표준 신호를 일괄 교환하는 원칙을 반영했다. Soft ESC가 EtherCAT 장치 구성과 채널 바인딩을 관리한다. 여러 station에 연결된 실린더도 이미지에 한 번만 포함한다.
+
+## 2026-12-18 — M3 사전 정의한 인스턴스 이름으로 연결
+
+- [ADR-012](Design/ADR-012-external-model-interface.md)와 [프로젝트 계획](project-plan.md)에 이름 기반 매핑을 반영했다. Soft ESC는 매 주기마다 각 인스턴스 이름과 표준 입력 데이터를 함께 전송한다. 숫자 Model ID 협상은 두지 않는다.
+- 이 단계에서는 이름 필드의 바이너리 표현과 Omniverse 응답 형식을 보류했다. 이번 변경은 문서에 한정한다.
+
+## 2026-12-18 — M3 가변 길이 인스턴스 이름과 세션 내 고정 순서
+
+- [ADR-012](Design/ADR-012-external-model-interface.md)와 [프로젝트 계획](project-plan.md)에 양방향 인스턴스 블록을 정의했다. 이름은 길이 1바이트와 실제 ASCII 이름 1~64바이트로 표현하며, 종료 문자와 패딩은 넣지 않는다. 인터페이스 종류와 데이터 길이를 유지한다.
+- 세션 동안 인스턴스 순서를 고정해 송수신 버퍼와 방향별 데이터 오프셋을 재사용한다. 새 세션에서는 배치를 다시 확인한다. 이 단계에서는 공통 헤더의 상세 형식을 보류했다.
+
+## 2026-12-18 — M3 공통 헤더 24바이트 확정
+
+- [ADR-012](Design/ADR-012-external-model-interface.md)에 공통 헤더의 6개 필드와 오프셋, 초기 버전 및 입출력 메시지 종류를 기록하고 [프로젝트 계획](project-plan.md)을 갱신했다.
+- Soft ESC가 생성한 Session ID를 Omniverse가 출력에 그대로 포함한다. 송신 순번은 양방향이 독립적으로 관리한다. Timestamp를 제외하고 새 유효 이미지의 로컬 수신 시각을 Watchdog 기준으로 사용한다.
+
+## 2026-12-18 — M3 바이너리 표현과 Interface Type 확정
+
+- [ADR-012](Design/ADR-012-external-model-interface.md)에 Little Endian, 2의 보수, IEEE 754 binary64, UInt8 Boolean, ASCII와 패딩 없는 배치를 기록했다.
+- 모델 입출력 계약별로 CiA 402 Drive `0x0001`, Double Acting Cylinder `0x0101`, Analog Delay `0x0201`을 할당했다. [ADR-013](Design/ADR-013-drive-model-interface.md)과 [프로젝트 계획](project-plan.md)에도 반영했다. 이 단계에서는 세션 초기화·재연결 정책을 보류했다.
+
+## 2026-12-18 — M3 세션 메시지와 초기화·재연결 정책 확정
+
+- [ADR-012](Design/ADR-012-external-model-interface.md)와 [프로젝트 계획](project-plan.md)에 `SESSION_REQ`(0x0010), `SESSION_ESTABLISHED`(0x0011), `SESSION_REJECTED`(0x0012)를 기록했다. 수립 성공 시 Soft ESC는 `READY`로 전환하고 첫 유효 모델 출력을 확인한 뒤 `ACTIVE`로 전환한다.
+- 통신 재연결과 모델 재생성을 분리한다. 기존 세션 만료 후 새 ID로 통신을 복구하며 장애 이전 운전을 자동 재개하지 않는다. 이 단계에서는 메시지별 페이로드와 시간 기준을 보류했다.
+
+## 2026-12-18 — M3 세션 메시지 페이로드와 요청 대상 일치 범위 확정
+
+- [ADR-012](Design/ADR-012-external-model-interface.md)에 요청 설명 필드, 헤더만 반환하는 성공 응답, 거부 사유 7종 및 이름 필드를 명시했다. DT Demo 예시의 세션 수립 요청은 115바이트, 성공 응답은 24바이트다.
+- [프로젝트 계획](project-plan.md)에 요청 목록 전체의 계약 일치와 Omniverse 전용 추가 모델 허용을 반영했다. 구현 및 실제 통신 검증은 미착수다.
+
+## 2026-12-18 — M3 Soft ESC 출력 Watchdog 만료 및 복구 합의
+
+- [ADR-012](Design/ADR-012-external-model-interface.md)와 [프로젝트 계획](project-plan.md)에 가상축 Fault 유지와 Remote I/O 최신 출력 즉시 적용(방안 A)을 구분했다. 복구 후 실린더는 가상축 Reset과 독립적으로 동작할 수 있다.
+- 기존 RF-018의 상태 처리와 달리 M3에서는 통신 장애 시 B10도 해제한다. 구현 및 실통신 시험은 미착수다.
+
+## 2026-12-18 — M3 Soft ESC 통신 Timeout과 재시도 정책 확정
+
+- [ADR-012](Design/ADR-012-external-model-interface.md)에 정상 출력 감시 500 ms, 최초 출력 대기 5,000 ms, 세션 요청·재연결 공통 간격 1,000 ms를 기록했다. 재시도 가능 사유는 횟수 제한이 없으며 6개 구성 오류는 자동 재시도를 중단한다.
+- [프로젝트 계획](project-plan.md)에 기존 로컬 IPC 설정과의 구분, 외부 모델 설정 검증 및 시간 경계 시험을 반영했다. M3 구현과 실제 UDP 연동 검증은 미착수다.
+
+## 2026-12-18 — M3 최초 연결·재연결 시 Omniverse 출력 우선 확정
+
+- [ADR-012](Design/ADR-012-external-model-interface.md)에 최초 데이터 교환 순서를 명시하고 [ADR-013](Design/ADR-013-drive-model-interface.md)과 [프로젝트 계획](project-plan.md)의 입력 전송 조건을 맞췄다.
+- Omniverse는 첫 입력을 기다리지 않고 현재 출력을 주기 송신한다. Soft ESC는 `READY`에서 입력을 보류하고 첫 유효 출력 전체를 확인한 뒤 `ACTIVE`부터 입력을 보낸다. 최초 출력 대기 5,000 ms와 정상 Watchdog 500 ms를 구분한다.
+- Linux M3 작업 트리에 보류했던 세션 페이로드, Watchdog 및 Timeout·재시도 결정도 반영했다. 문서 변경이며 실제 UDP 연동은 미검증이다.
+
+## 2026-12-18 — M3 주기 교환과 짧은 신호 처리 합의 · TD-009 등록
+
+- [ADR-012](Design/ADR-012-external-model-interface.md)에 매 주기 비동기 전송, 양방향 WD 진행 감시와 만료 시 세션 무효화·주기 송신 중단을 반영했다. 통신 복구만으로 기존 운전을 재개하지 않는다. WD의 바이너리 배치는 미확정이다.
+- [ADR-013](Design/ADR-013-drive-model-interface.md)에 공통 어댑터가 축별로 모델 입력 B7을 최소 ON/OFF 각 100 ms(초기값), Homing 중 실제로 관측한 B15 OFF를 최소 3 EtherCAT 사이클 유지하도록 기록했다. 일반 명령 FIFO는 두지 않는다.
+- Motion Server TD-058 개발 작업 트리의 명령 처리 코드와 F-KR 코어를 이용한 오프라인 비교에서 8 ms PDO, 20 ms 모델 입력 관측, 시작 위상 0~19 ms의 20개 조건을 시험했다. PP는 20개 모두 Ack를 확인했다. 기존 2사이클 B7 요청은 4개 조건에서 관측되지 않았다. 이 결과는 변경 전 비교이며 실제 UDP 손실률이나 M3 연동 검증 결과가 아니다.
+- B7 High 유지 중 새 Fault를 주입하면 다시 해제되는 현행 코어 동작을 재현했다. [TD-009](TD/TD-009-f-kr-fault-reset-rising-edge.md)에 F-KR 직선·회전 FMU의 상승 에지 처리와 회귀 조건을 등록했다. TD-003의 완료 상태는 유지한다. 이번 작업은 설계 문서와 TD 등록까지이며 코드·FMU·운영 설정 변경은 없다.
+
+## 2026-12-18 — M3 공통 헤더 26바이트와 Watchdog Counter 확정
+
+- [ADR-012](Design/ADR-012-external-model-interface.md)와 [프로젝트 계획](project-plan.md)에 방안 A를 반영했다. 앞선 24바이트 설계를 대체한다. 모든 메시지의 오프셋 24에 UInt16 `watchdog_counter`를 추가하고 페이로드 시작을 26으로 변경했다.
+- 새 세션의 초기값, 세션 메시지와 첫 입력 전 출력은 0이다. 첫 입력은 1, 반환은 마지막 유효 입력 + 1이며 새 입력이 없으면 반환값을 유지한다. 65535 다음은 0이다. 양쪽 모두 정상 교환 중 실제 경과 시간 500 ms를 감시한다. 최초 감시 시작 시점은 후속 논의로 남겼다.
+- 헤더 표에 따른 오프라인 직렬화로 7개 필드의 위치와 길이, Little Endian, 세션 요청 117바이트·성공 26바이트·거부 29 + 이름 길이, 3축·실린더 2개 입력 462바이트·출력 168바이트를 대조했다. 반환값 반복과 순환 예시도 확인했다. 구현 코드 변경이나 실제 UDP 연동 시험은 수행하지 않았다.
+
+## 2026-12-18 — M3 양방향 Watchdog 감시 시작 시점 확정
+
+- [ADR-012](Design/ADR-012-external-model-interface.md)와 [프로젝트 계획](project-plan.md)에 최초 연결·재연결의 타이머 시작 조건을 기록했다. Omniverse는 세션 수립 성공 응답 최초 송신부터 첫 유효 입력을, Soft ESC는 해당 응답 최초 수락부터 첫 유효 출력을 각각 5,000 ms 동안 기다린다.
+- 500 ms 감시는 Soft ESC의 첫 입력 송신 시점과 Omniverse의 첫 유효 입력 수신 시점에 각각 시작한다. 첫 입력 유실, WD 0 반복, 중복 수립 요청과 응답을 검증 항목에 반영했다. 설계 문서 변경이며 실제 UDP 연동은 미검증이다.
+
+## 2026-12-18 — M3 세션 경합과 지연 요청 처리
+
+- [ADR-012](Design/ADR-012-external-model-interface.md)와 [프로젝트 계획](project-plan.md)에 기존 세션 유지, 동일 요청 재응답, 구성 변경 거부, 다른 ID의 경합 처리 및 종료된 ID의 10초 보관을 반영했다. 문서만 변경했다.
+
+## 2026-12-18 — M3 Remote I/O 입출력 계약과 OP 이탈 시 출력 처리
+
+- [ADR-012](Design/ADR-012-external-model-interface.md)와 [프로젝트 계획](project-plan.md)에 복동 실린더 및 아날로그 지연 모델의 입출력을 기록했다. OP 이탈 시 해당 station의 DO OFF·AO raw 0을 적용하고 모델 계산은 유지한다.
+- CPX 인터페이스의 SAFE-OP 설명과 모듈 ESI의 장애 시 기본값을 구분했다. 설계 문서 변경이며 실기기 출력 및 M3 연동은 미검증이다.

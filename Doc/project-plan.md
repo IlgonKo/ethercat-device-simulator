@@ -4,27 +4,60 @@
 
 **구조 합의 완료 · 구현 미착수.** [ADR-012](Design/ADR-012-external-model-interface.md)에 따라 Soft ESC는 프로파일별 공통 어댑터로 외부 동작 모델을 EtherCAT에 연결한다. Omniverse에서 FMU와 필요한 Wrapper를 같은 시뮬레이션 시간으로 실행한다. 기존 v1.0의 로컬 실행 검증은 유지한다. M3 전환 이후 로컬 실행 경로의 병행 지원 여부는 미정이다.
 
-### 다음 결정 — CiA 402 Drive 공통 입출력 계약
+### CiA 402 Drive 공통 입출력 계약 — 설계 합의
 
-먼저 **단일 축 PP 운전에 모든 모델이 보장할 최소 기능과 선택 기능**을 결정한다. 아래는 논의안이다. F-KR CMMT의 현재 17개 입력·4개 출력은 비교 자료로 사용하며, 변수명과 필수 여부는 아직 확정하지 않았다.
+[ADR-013](Design/ADR-013-drive-model-interface.md)에 따라 **PP·PV·Jog·가상 Homing**을 필수로 지원한다. 공통 입력 17개와 출력 4개를 사용한다. Controlword와 Statusword는 각각 UInt16으로 전달하며 동작 모델이 명령 해석, 상태 전이와 피드백 생성을 담당한다.
 
-| 논의 항목 | 첫 검증 제안 | 추가로 결정할 사항 |
-| --- | --- | --- |
-| 명령과 상태 | Controlword / Statusword, 운전 모드 요청·표시, Enable / Disable, PP 수락과 도달, Stop, Fault / Reset | New Set-point와 Ack 보존, 정지 방식, 미지원 요청의 처리 |
-| PP 지령과 피드백 | 목표 위치, 프로파일 속도·가감속, 실제 위치·속도 | 원점 참조 전제, 방향별 제한, 위치 윈도·유지 시간, 이동 중 설정 변경 시점 |
-| 확장 기능 | PV·Jog·Homing·CSP, 토크 입출력, 상세 오류 정보의 지원 여부를 개별 비교 | 기능별 필수 신호, 미지원과 유효한 0의 구분, 호환성 판정 시점 |
-| 표현과 시간 | 직선·회전축 단위와 OD 변환 위치, 시간 기준을 명시 | 신호별 자료형·범위, 모델 시간 기준 속도와 실제 경과 시간의 관계, 설정 적용 확인 |
+현행 F-KR CMMT의 입력명 3개를 변경한다. B7 판정 변경은 [TD-009](TD/TD-009-f-kr-fault-reset-rising-edge.md)로 별도 추적한다. M3 구현 시 직선축·회전축 FMU를 재빌드하고 변수명, 자료형, 물리 단위 및 OD 변환을 대조한다. F-KR CMMT의 비트 정의, 상태 전이, 명령 수락과 정지·재개 정책을 공통 규격으로 채택했다. 선택 기능별 지원 여부는 별도 확인이 필요하다.
 
 모델별로 **그대로 제공 / Wrapper에서 보완 / 미지원 / 미확인**을 기록한다. 공개 OD 목록과 공통 모델 신호를 1:1로 가정하지 않는다. 예를 들어 저장 명령은 Soft ESC가 처리하고 운동에 영향을 주는 파라미터의 적용은 모델과 확인한다. 다른 팀의 CMMT FMU는 실제 파일과 동작 시험을 받기 전까지 미확인으로 둔다.
+
+### Remote I/O 공통 입출력 — 설계 합의
+
+[ADR-012](Design/ADR-012-external-model-interface.md)에 따라 복동 실린더는 전진·후진 DO와 전진단·후진단 DI를, 아날로그 지연 모델은 Int16 AO·AI를 교환한다. 각 모델의 입력·출력은 각각 2바이트다. EtherCAT OP를 벗어난 station의 DO는 OFF, AO는 raw 0으로 전환하고 모델 계산은 계속한다. OP 복귀 후 새 유효 RxPDO부터 출력을 적용한다. UDP 세션 장애 시에는 기존 통신 복구 규칙을 따른다.
+
+### 짧은 신호의 관측 — 설계 합의
+
+[ADR-013](Design/ADR-013-drive-model-interface.md)에 따라 Soft ESC 공통 어댑터가 Master의 새 Fault Reset 상승 에지를 모델 입력으로 전달할 때 B7 ON·OFF를 각각 최소 100 ms 유지한다(초기값). Fault 해제까지 연장하거나 자동 재시도하지 않는다. Homing 중 유효 출력에서 실제로 관측한 B15 하강은 최소 3 EtherCAT 사이클 동안 OFF로 반환한다. 수신하지 못한 신호를 생성하지 않는다. Omniverse에 별도 FIFO나 실행 Scheduler를 요구하지 않는다.
+
+### 전체 가상장치의 주기 데이터 일괄 교환 — 설계 합의
+
+[ADR-012](Design/ADR-012-external-model-interface.md)에 따라 `ACTIVE`에서는 매 EtherCAT 주기에 현재 입력을 전달하고 최신 유효 출력을 반환한다. 주기 N의 명령 결과는 N+1부터 반영할 수 있다. 새 결과가 없으면 직전 출력을 유지하면서 장기 미수신을 감시한다. Soft ESC는 명령 큐와 이력 재생 없이 방향별로 하나의 Process Image를 관리한다. 모든 가상 Drive와 Remote I/O에 연결된 동작 모델을 인스턴스 단위로 묶어 동일 EtherCAT 주기의 입력과 동일 Simulation Step의 출력을 각각 일괄 교환한다. OD 변환과 채널 바인딩은 Soft ESC가 담당한다. Omniverse는 EtherCAT 구성 정보 없이 인스턴스별 표준 신호를 교환한다.
+
+양쪽은 축과 I/O 동작 모델을 통틀어 고유한 이름을 사전에 맞춘다. 양방향 모두 매 주기 인스턴스별로 이름 길이, 가변 길이 ASCII 이름(1~64바이트), 인터페이스 종류, 데이터 길이와 표준 신호를 함께 보낸다. 세션 동안 각 방향의 인스턴스 순서를 고정하고 초기화 때 확보한 버퍼와 검증된 데이터 오프셋을 재사용한다.
+
+Soft ESC와 Omniverse의 통신 모듈은 세션 내 배치가 고정된 바이너리 데이터를 UDP Unicast로 비동기 송수신한다. 주기 데이터는 재전송하지 않는다. 다섯 메시지 모두 **26바이트 공통 헤더(방안 A)**를 사용한다. 버전, 메시지 종류, Session ID, Sequence Number, 인스턴스 수, 페이로드 길이에 이어 오프셋 24에 UInt16 `watchdog_counter`를 둔다. WD는 페이로드 길이에서 제외한다. Soft ESC가 생성한 Session ID를 양쪽이 공유하며 순번은 방향별로 독립 관리한다. Timestamp는 제외한다. 통신 WD와 방향별 순번을 구분한다.
+
+주기 데이터의 다중 바이트 수치는 Little Endian으로 전송한다. [ADR-012](Design/ADR-012-external-model-interface.md)의 `interface_type`은 CiA 402 Drive에 `0x0001`, Double Acting Cylinder에 `0x0101`, Analog Delay에 `0x0201`을 할당한다.
+
+**Time Gear 설정은 미결 사항이다.** 설정 주체, 전달 경로, 적용 확인 절차 및 모드별 배율 정책은 추후 검토한다.
+
+### 통신 세션 초기화 및 재연결 — 설계 합의
+
+[ADR-012](Design/ADR-012-external-model-interface.md)에 따라 Soft ESC가 `SESSION_REQ`를 보내고 Omniverse가 `SESSION_ESTABLISHED` 또는 `SESSION_REJECTED`로 응답한다. 최초 연결·재연결 모두 Omniverse가 `MODEL_OUTPUTS`를 먼저 주기 송신한다. Soft ESC는 `READY`에서 `MODEL_INPUTS` 송신을 보류하고 첫 유효 출력 전체와 장치 상태를 확인한 뒤 `ACTIVE`에서 입력 전송을 시작한다. Watchdog 만료 시 기존 세션을 무효화하고 새 Session ID로 자동 재연결한다. 통신 재연결과 FMU 재생성을 분리한다. 가상축은 사용자 조작으로 운전을 재개하며 Remote I/O는 통신 복구 후 최신 유효 출력을 즉시 적용한다.
+
+Soft ESC가 요청한 인스턴스 전체에 대해 이름, 인터페이스 종류와 입력·출력 길이가 일치해야 한다. Omniverse에만 있는 추가 모델은 검증 및 주기 교환 대상에서 제외한다. 요청에는 인스턴스 설명, 성공 응답에는 공통 헤더만, 거부 응답에는 사유 코드와 관련 이름을 담는다.
+
+같은 ID와 구성의 요청에는 성공 응답만 재전송한다. 기존 세션을 유지하는 동안 같은 ID의 구성 변경은 거부하고 다른 ID에는 `SESSION_BUSY`를 반환한다. Omniverse는 종료된 ID를 10초간 보관해 해당 ID의 지연 요청을 폐기한다. 별도 세션 종료 메시지는 두지 않는다.
+
+### 양방향 Watchdog과 장치별 복구 — 설계 합의
+
+새 세션의 WD 초기값은 0이다. 세션 메시지와 첫 유효 입력 전 출력은 0을 사용한다. Soft ESC는 첫 입력을 1로 시작해 매 주기 WD를 진행시킨다. Omniverse는 마지막 유효 입력 WD에 1을 더한 값을 반환한다. 65535 다음은 0으로 순환한다. 새 입력 이미지가 없으면 반환 WD도 유지한다. 양쪽은 상대 WD가 진행하지 않은 실제 경과 시간을 감시하며 만료 시 세션을 무효화하고 주기 송신을 중단한다. 모델의 명령 수락은 장치 피드백으로 확인한다. 정상 교환 중 감시 기준은 Time Gear와 무관하게 양쪽 모두 500 ms다. Soft ESC는 첫 입력 송신 시 반환 WD 감시를 시작한다. Omniverse는 첫 유효 입력 수신 시 입력 WD 감시를 시작한다.
+
+모델 통신 장애 시 EtherCAT 응답을 유지하고 세션의 가상축에 Fault를 합성한다. 새 세션의 최초 유효 피드백을 확인한 뒤에도 가상축은 새 Fault Reset·Enable·새 명령을 기다린다. Remote I/O는 장애 중 DI·AI를 유지하고 DO·AO를 계속 수신한다. 복구 후에는 새 출력 변경이나 별도 Reset 없이 최신 유효 DO·AO를 적용한다. 상세 조건은 [ADR-012](Design/ADR-012-external-model-interface.md)를 따른다.
+
+### 통신 Timeout과 재시도 — 설계 합의
+
+[ADR-012](Design/ADR-012-external-model-interface.md)의 초기 기본값은 세션 수립 요청 재시도·재연결 간격 1,000 ms, 양측 최초 데이터 대기 5,000 ms, 정상 통신 Watchdog 500 ms다. Omniverse는 `SESSION_ESTABLISHED` 최초 송신부터 첫 유효 입력을 기다리고 Soft ESC는 해당 응답 최초 수락부터 첫 유효 출력을 기다린다. 같은 세션의 재시도로 대기 시간을 연장하지 않는다. 최초 입력 대기 만료 시 Omniverse는 세션을 해제한다. Soft ESC는 응답 누락·Timeout·SESSION_BUSY를 횟수 제한 없이 재시도하며 구성 불일치는 수정 후 재기동한다.
 
 ### 후속 검토와 검증 순서
 
 1. F-KR CMMT와 CopleyDriveSim의 변수·동작을 대조한다. 대상 FMU의 FMI 방식, 바이너리, Wrapper 배포 조건 및 ovFMI·Kit/Isaac Sim 호환성을 확인한다.
 2. 단일 축에서 FMU와 PhysX가 위치·속도·외력 중 무엇을 계산하는지 정한다. 입력 적용, Step, 피드백 반환 순서와 Reset 동작을 확인한다.
-3. 모델 데이터의 의미를 확정한 뒤 Soft ESC와 외부 실행 환경 간 전송 방식을 정한다. 축 식별, 명령 순서, 유효 시각, 연결 단절과 재시작 후 이전 결과 거부를 포함한다. 기존 표시용 UDP/JSON을 제어 경로로 자동 채택하지 않는다.
-4. 실제 EtherCAT 경로에서 가상축 PP의 수락·도달·Stop·Fault 및 재초기화를 확인한다. 모델 지연·단절 중의 버스 통신 유지와 자동 재개 방지를 별도로 검증한다.
-5. DT Only에서 1배속 기준을 확보한 뒤 감속·가속 및 계산 지연을 검증한다. Sync에서는 1배속 적용을 확인한다. 공정 대기·Timeout의 시계는 상위 애플리케이션에서 별도 결정한다.
-6. Remote I/O는 채널 바인딩, 입력 스냅샷과 피드백 유효성, 현재 8 ms 모델 시간 처리의 이전 방식을 별도 계약으로 정한다. 단일 축의 결과를 I/O나 전체 공정의 검증 근거로 확대하지 않는다.
+3. 세션 경합과 종료된 ID의 10초 보관·폐기 동작을 검증한다. 크기 초과 시 분할·재조립 규칙을 정한다. 새 외부 모델 설정 키가 기존 Remote I/O의 폐기 설정 검사에 걸리지 않도록 검증한다. 요청·재연결 간격, 최초 출력 대기와 Watchdog의 경계값, 거부 사유별 재시도 여부를 시험한다. 양쪽의 Little Endian 인코딩·디코딩, 인터페이스 코드, 공통 헤더의 오프셋, 블록 수와 길이, 양방향 독립 순번 처리를 검증한다. 이름 길이 경계, 중복, 인터페이스·길이 불일치, 세션 중 순서 변경 및 새 세션에서의 오프셋 재계산을 검증한다. 추가 모델 허용, 요청 모델 누락 시 전체 거부, 양쪽 기동 순서, 구성 거부, 요청·응답 유실과 중복, 첫 유효 피드백 전 입력 미송신, 최초 출력 유실 후 다음 유효 출력 수락, Watchdog 만료, 각 프로그램 재시작 및 이전 세션 데이터 거부를 검증한다. 기존 표시용 UDP/JSON과 M3 모델의 바이너리 주기 데이터를 구분한다.
+4. 실제 EtherCAT 경로에서 단일 가상축 PP의 수락·도달·Stop·Fault 및 재초기화를 먼저 확인한다. PV·Jog·가상 Homing도 각 모드의 지령과 피드백을 검증한다. 다음 주기 반영, 연속 응답 누락 시 출력 유지, 최신 상태로의 갱신, B7 유지 중 재요청, B7 해제 후 준비 전이와 재Homing B15 관측을 검증한다. 모델 지연·단절 중 WKC 유지, 축 Fault 및 B10·B12 해제, 장애 중 Reset 거부, 복구 후 축 자동 재개 방지를 확인한다. DI·AI 유지, DO·AO 변경·미변경 양쪽의 즉시 적용, CPX 기본 진단 유지와 늦은 패킷 폐기도 검증한다.
+5. Time Gear 설정 방안이 정해지면 모드별 배율 적용과 계산 지연을 검증한다. 공정 대기·Timeout의 시계는 상위 애플리케이션에서 별도 결정한다.
+6. Remote I/O의 신호 형식과 기존 채널 바인딩, station별 OP 이탈·복귀를 검증하고 기존 8 ms 모델 계산 주기의 이전 방식을 정한다. 다축·Remote I/O 혼합 구성에서 같은 시점의 데이터 적용, 분할 패킷 누락 시 전체 이미지 유지, 최신 이미지로의 일괄 갱신과 모델별 장애 격리를 검증한다.
 
 근거는 [DT Demo 구현 계획](https://github.com/IlgonKo/DT-demo/blob/main/docs/planning/orchestrator-implementation-plan.md) v0.23 §9, [시스템 사양](https://github.com/IlgonKo/DT-demo/blob/main/docs/specifications/DT_Demo_System_Specification.md) §4·§16 및 2026-12-18 Soft ESC 설계 합의다. 위 순서는 Soft ESC 측 검토안이다.
 
@@ -290,7 +323,7 @@ RF-004 기본 통합을 완료했다. [수동 런처와 검증 결과](RF/RF-004
 | [RF-007](RF/RF-007-mode-switching.md) | 모델 초기화 및 정지 상태 전환·실패 처리 |
 | [RF-008](RF/RF-008-omniverse-sync.md) | Omniverse 축·IO 표시와 전환 동기화 |
 
-RF-005 기본 검증은 완료했으며 RF-006~008은 계획/미착수다. FMI 실행 방식은 2026-10-26에 Co-Simulation 및 별도 Model Host로 결정했다(ADR-003). 제품의 FMI 지원 버전 범위, Omniverse 전송 방식, 상세 상태 스키마는 미결정이다. MockMaster 유지 및 TD-001 보류 방침은 변경하지 않는다. 독립 패키징의 후속 Docker 결정은 13절을 참조한다.
+RF-005 기본 검증은 완료했으며 RF-006~008은 계획/미착수다. FMI 실행 방식은 2026-10-26에 Co-Simulation 및 별도 Model Host로 결정했다(ADR-003). 당시에는 제품의 FMI 지원 버전 범위, Omniverse 전송 방식, 상세 상태 스키마가 미정이었다. M3 모델 주기 데이터 전송은 [ADR-012](Design/ADR-012-external-model-interface.md)를 따른다. MockMaster 유지 및 TD-001 보류 방침은 변경하지 않는다. 독립 패키징의 후속 Docker 결정은 13절을 참조한다.
 
 ## 11. 파라미터 동기화 및 영구 저장 (2026-09-15)
 

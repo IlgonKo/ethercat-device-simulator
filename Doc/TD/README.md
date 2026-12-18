@@ -17,4 +17,10 @@ DT Demo 완료 전에는 버그 및 이미 구현된 기능의 미비점만 TD�
 | [TD-007](TD-007-parameter-save-method-lifecycle.md) | 0x2005 저장 완료 상태·초기화·중복 실행 처리 누락 | 완료 (2026-12-08 사용자 수동 검증 포함) | RF-010 |
 | [TD-008](TD-008-velocity-pdo-float32-roundoff.md) | F-KR 0x606C 속도 피드백의 정수 경계 오차로 보고된 속도 크기가 1카운트 작음 | 완료 · 2026-12-10 Sync X축 Jog Low/High 양방향 계측 | RF-015/022 |
 
+## M3 동작 모델
+
+| 항목 | 문제 | 상태 | 관련 RF |
+| --- | --- | --- | --- |
+| [TD-009](TD-009-f-kr-fault-reset-rising-edge.md) | F-KR CMMT FMU가 B7 유지 중 재발한 Fault까지 해제 | 등록 / 미착수 | RF-015/018/022 |
+
 [작업 일지](../Work_log.md) · [RF 목록](../RF/README.md)

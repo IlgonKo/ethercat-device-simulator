@@ -7,7 +7,7 @@
 
 ## M3 변경점 — 2026-12-18
 
-M1·M2에서는 Soft ESC의 로컬 동작 모델이 가상 상태를 계산하고 Omniverse가 이를 추종한다. M3에서는 Omniverse가 모델을 실행하고 그 결과가 Soft ESC를 거쳐 EtherCAT 피드백으로 돌아온다. 실축과 가상축은 Sync에서 동일한 논리 명령으로 독립 운전한다. Orchestrator가 Time Gear를 Omniverse에 직접 전달한다.
+M1·M2에서는 Soft ESC의 로컬 동작 모델이 가상 상태를 계산하고 Omniverse가 이를 추종한다. M3에서는 Omniverse가 모델을 실행하고 그 결과가 Soft ESC를 거쳐 EtherCAT 피드백으로 돌아온다. 실축과 가상축은 Sync에서 동일한 논리 명령으로 독립 운전한다. Soft ESC와 Omniverse는 모델 주기 데이터를 UDP Unicast로 교환한다. Time Gear의 설정 주체와 전달·확인 경로는 추후 검토한다.
 
 M3의 범위는 [ADR-012](Design/ADR-012-external-model-interface.md)와 [프로젝트 계획](project-plan.md)에 기록한다. 아래 비교와 검증 결과는 v1.0의 로컬 실행 구성에 적용한다.
 
