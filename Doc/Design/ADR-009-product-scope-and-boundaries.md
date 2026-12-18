@@ -6,6 +6,8 @@
 - 관련: [ADR-001](ADR-001-system-architecture.md), [ADR-003](ADR-003-model-interface.md), [ADR-007](ADR-007-cia402-profile-adapters.md)
 - 구현 현황·작업 순서: [프로젝트 계획](../project-plan.md), [RF 목록](../RF/README.md)
 
+> **2026-12-18 · [ADR-012](ADR-012-external-model-interface.md)** M3에서는 외부 모델과의 양방향 통신을 Soft ESC가 담당한다. 특정 DT의 운전 정책과 시뮬레이션 시간 관리는 외부 책임으로 유지한다. 아래의 로컬 독립 실행 조건은 v1.0 기준이다.
+
 ## 배경
 
 DT Demo 요구를 반영하는 과정에서 외부 라우팅·Pairing·정렬·DT 통합 작업이 Soft ESC 구현 범위로 섞였다. 사용자는 DT와 독립적으로 FMU 또는 다른 형식의 동작 모델을 EtherCAT 가상장치로 제공하는 패키지를 요구했다. Drive와 Remote I/O를 함께 제품 범위로 정의하고 사용 사례와 제품 책임을 분리한다.

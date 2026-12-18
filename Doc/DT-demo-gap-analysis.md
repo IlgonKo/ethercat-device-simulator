@@ -5,7 +5,13 @@
 - 입력: [DT Demo 시스템 사양서](https://github.com/IlgonKo/DT-demo/blob/main/docs/specifications/DT_Demo_System_Specification.md), [Working Agreements](https://github.com/IlgonKo/DT-demo/blob/main/docs/agreements/DT_Demo_Working_Agreements.md)의 DT/Sync·X1/Y/Z·Loader·Edge #2 요구.
 - 현행 상태: [RF 목록](RF/README.md), 우선순위: [프로젝트 계획](project-plan.md).
 
-## 요구 대비 현재 기능
+## M3 변경점 — 2026-12-18
+
+M1·M2에서는 Soft ESC의 로컬 동작 모델이 가상 상태를 계산하고 Omniverse가 이를 추종한다. M3에서는 Omniverse가 모델을 실행하고 그 결과가 Soft ESC를 거쳐 EtherCAT 피드백으로 돌아온다. 실축과 가상축은 Sync에서 동일한 논리 명령으로 독립 운전한다. Orchestrator가 Time Gear를 Omniverse에 직접 전달한다.
+
+M3의 범위는 [ADR-012](Design/ADR-012-external-model-interface.md)와 [프로젝트 계획](project-plan.md)에 기록한다. 아래 비교와 검증 결과는 v1.0의 로컬 실행 구성에 적용한다.
+
+## v1.0 요구 대비 기능
 
 | Demo 요구 | Soft ESC 근거 | 남은 작업 |
 | --- | --- | --- |
@@ -29,7 +35,7 @@ RF-015·022는 완료다. 세부 한계/중복 요청/Fault 중 취소는 자동
 - RF-019/020: v1.0/DT Demo 범위 외. 장기 구상으로 보존하되 지금 구현하지 않는다.
 - 기존 F-KR/Copley/IO 지원 계약을 확대하지 않는다. 외부 통합에서 확인된 기존 기능 결함만 TD로 보완한다.
 
-## 외부 프로젝트에 남는 항목
+## v1.0에서 외부 프로젝트에 남는 항목
 
 DT 모드의 가상 대상 선택, Sync의 실제/가상 동일 논리 지령, Pairing·State Alignment·Sequence·ROS2/Omniverse 표시는 Orchestrator 등 외부 구현이다. 가상 동작은 Soft ESC 측 모델이 계산하고 Omniverse는 가상 상태를 추종한다. 같은 명령을 보낸다는 것이 주기 동시성/상태 완전 일치를 보장하지 않는다.
 

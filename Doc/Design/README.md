@@ -27,6 +27,11 @@ Soft ESC의 제품·구조·인터페이스·운영 경계에 대한 결정과 �
 | [ADR-007](ADR-007-cia402-profile-adapters.md) | 장치 프로파일과 동작 모델 어댑터 구조 | 채택 |
 | [ADR-008](ADR-008-diagnostic-fault.md) | Diagnostic 및 Fault 처리 | 채택 |
 | [ADR-009](ADR-009-product-scope-and-boundaries.md) | 독립 Soft ESC 제품 범위와 외부 시스템 경계 | 채택 |
+| [ADR-010](ADR-010-project-layout.md) | 프로젝트 폴더 구조와 생성물 보관 | 채택 |
+| [ADR-011](ADR-011-v1-maintenance-policy.md) | v1.0 릴리즈 및 DT Demo 전 유지보수 경계 | 채택 |
+| [ADR-012](ADR-012-external-model-interface.md) | 외부 동작 모델 실행과 프로파일별 공통 어댑터 | 채택 · M3 목표 구조 |
+
+M3의 모델 실행 위치·어댑터 구성·외부 모델 연결은 [ADR-012](ADR-012-external-model-interface.md)를 우선한다. v1.0의 로컬 실행 구성과 검증 근거는 기존 문서를 따른다.
 
 ## 작성·변경 원칙
 
@@ -35,7 +40,3 @@ Soft ESC의 제품·구조·인터페이스·운영 경계에 대한 결정과 �
 - 작업 진척은 프로젝트 계획/RF에 갱신한다. ADR에 별도 실행 순서나 완료 체크리스트를 중복 관리하지 않는다.
 - 기존 결정을 대체하면 무엇이 바뀌었는지와 대체 문서를 명시한다. 검증 결과를 소급 변경하지 않는다.
 - ADR-009는 독립 제품 범위·외부 책임 경계 결정이다. 이전 문서의 상세 로드맵은 프로젝트 계획으로 이동했다.
-
-- [ADR-010 — 프로젝트 폴더 구조와 생성물 보관](ADR-010-project-layout.md)
-
-- [ADR-011 — v1.0 릴리즈 및 DT Demo 전 유지보수 경계](ADR-011-v1-maintenance-policy.md)

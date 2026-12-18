@@ -2,9 +2,11 @@
 
 - 결정 상태: **채택** (현행 범위 기준; 본문의 보류·과거 제안은 구분)
 - 결정일: 2026-09-15
-- 갱신일: 2026-11-25
-- 구현 상태: 자체 F-KR CMMT·Copley FMI3 Co-Simulation 및 Host 장애 격리 검증 완료. Modular Remote I/O·모델 연결 확장은 RF-013 진행 대상.
+- 갱신일: 2026-12-18
+- 구현 상태: 자체 F-KR CMMT·Copley FMI3 Co-Simulation 및 Host 장애 격리 검증 완료. Modular Remote I/O·모델 연결은 RF-013 범위에서 완료했다.
 - 관련: [제품 구조](ADR-001-system-architecture.md), [프로파일/어댑터](ADR-007-cia402-profile-adapters.md)
+
+> **2026-12-18 · [ADR-012](ADR-012-external-model-interface.md)** M3에서는 외부 실행 환경이 FMU를 실행하고 시간을 진행한다. 아래의 Unix Socket IPC와 로컬 라이브러리 호출은 v1.0의 구현이다.
 
 ## 기능 모델과 동작 모델
 
@@ -23,7 +25,7 @@ Functional Model Host (현재 Python)
    └─ 자체 동작 모델 또는 FMU 라이브러리
 ```
 
-Slave와 Host는 별도 프로세스다. 어댑터와 FMU는 Host에서 호출하며 현재 FMU마다 별도 프로세스/IPC를 만들지 않는다. 한 Host의 여러 축은 독립 모델 인스턴스지만 Host 충돌의 영향은 공유한다. IO의 모듈/채널과 모델 인스턴스 연결 단위는 RF-013에서 확정한다.
+Slave와 Host는 별도 프로세스다. 어댑터와 FMU는 Host에서 호출하며 현재 FMU마다 별도 프로세스/IPC를 만들지 않는다. 한 Host의 여러 축은 독립 모델 인스턴스지만 Host 충돌의 영향은 공유한다. IO의 모듈/채널과 모델 인스턴스 연결 단위는 RF-013을 따른다.
 
 동일 장치의 같은 동작을 자체 모델과 FMU에서 동시에 계산하지 않는다. 모델이 이미 상태 머신/제어기를 제공하면 어댑터에서 중복 구현하지 않는다. 모델에 없는 프로파일 기능은 어댑터의 지원/미지원 계약으로 명시한다.
 

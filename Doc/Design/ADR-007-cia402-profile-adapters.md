@@ -2,9 +2,11 @@
 
 - 결정 상태: **채택** (현행 범위 기준; 본문의 보류·과거 제안은 구분)
 - 작성일: 2026-10-26
-- 갱신일: 2026-11-25
-- 구현 상태: CiA402/F-KR/Copley 기존 구현 유지. Modular Remote I/O를 동등한 제품 범위로 추가; 코드 확장은 RF-013에서 진행.
+- 갱신일: 2026-12-18
+- 구현 상태: CiA402/F-KR/Copley 기존 구현 유지. Modular Remote I/O는 RF-013 범위에서 완료했다.
 - 관련: [ADR-001](ADR-001-system-architecture.md), [ADR-003](ADR-003-model-interface.md), [프로젝트 계획](../project-plan.md)
+
+> **2026-12-18 · [ADR-012](ADR-012-external-model-interface.md)** M3에서는 프로파일별 공통 어댑터와 모델 측 Wrapper를 사용한다. 아래의 모델별 어댑터는 v1.0 기준이다. Remote I/O 채널 바인딩 원칙은 유지한다.
 
 ## 프로파일·장치 설명·모델 분리
 

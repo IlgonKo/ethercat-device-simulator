@@ -1436,3 +1436,9 @@ Halt bit8 거부 예외 제거, FMU 전달 시에만 bit8 마스킹. OD 원본 �
 - [SDO 응답 지연·누락 요구사항 및 검토](Validation/Motion-Server-TD-058/README.md)를 보관했다. F-KR 가상축의 대상 OD와 성공 응답 분기 위치, 메일박스 처리 슬롯, 재전송 관측 및 복구 경계를 확인했다.
 - Motion Server TD-058용 임시 이미지와 원복 도구를 Linux build/td058에 분리했다. PySOEM과 가상축 2개의 격리 시험 665주기 동안 WKC 불일치가 없었다. 격리 시험 후 사용자가 혼합 버스 시험을 완료했다.
 - Motion Server 기록에서 6개 조건별 10,000주기, WKC 불일치 0건을 확인했다. 쓰기 ACK 누락 시 OD는 1회 변경됐다. 기존 운영 이미지·저장소 복귀와 가상축 OD 원래 값, WKC 24/24를 확인했다.
+
+## 2026-12-18 — M3 외부 동작 모델 실행 구조 합의
+
+- `main`의 `4ffccfe`에서 `feature/m3-external-model-runtime` 브랜치를 만들었다. [ADR-012](Design/ADR-012-external-model-interface.md)에 프로파일별 공통 어댑터와 모델별 Wrapper의 책임을 기록했다.
+- Sync는 실제·가상 병렬 지령을 유지한다. Orchestrator가 Omniverse와 직접 Time Gear를 설정·확인한다. 모델 실행에 DT Only / Sync를 전달하지 않는다.
+- [프로젝트 계획](project-plan.md)에 단일 축 PP를 기준으로 공통 모델 계약의 필수·선택 기능을 정하는 논의안을 추가했다. 코드·운영 환경·기존 RF 완료 판정은 변경하지 않았다.
