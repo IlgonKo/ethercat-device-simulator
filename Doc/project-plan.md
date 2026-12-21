@@ -25,7 +25,7 @@ M3부터 이 제품명을 사용한다. DTC는 실제 제어 시스템과 외부
 | 4 | [RF-034](RF/RF-034-omniverse-runtime-integration.md) Omniverse 실환경 연동 검증 | [RF-033](RF/RF-033-m3-ethercat-integration.md) | 실제 ovFMI·기구 모델 연동과 에뮬레이터 결과 대조 |
 
 1. **통신과 시험 환경 구축** — RF-026은 모의 송수신으로 먼저 검증한다. RF-027은 Edge-ubuntu의 별도 컨테이너에서 동작 모델을 실행한다.
-2. **DTC 구조 전환** — RF-027과 RF-028을 완료했다. RF-029의 1~2단계에서 [TD-010 Homing](TD/TD-010-f-kr-homing-statusword.md)과 [TD-009 Fault Reset](TD/TD-009-f-kr-fault-reset-rising-edge.md)을 완료했다. [3단계 연동 시험](Validation/RF-029/2026-12-21-drive-adapter.md)에서 Emulator의 v2 Wrapper와 DTC 공통 어댑터를 검증했다. 다음은 4단계 Docker 자동 통합 시험이다. RF-030은 별도로 진행한다.
+2. **DTC 구조 전환** — RF-027과 RF-028을 완료했다. RF-029의 1~2단계에서 [TD-010 Homing](TD/TD-010-f-kr-homing-statusword.md)과 [TD-009 Fault Reset](TD/TD-009-f-kr-fault-reset-rising-edge.md)을 완료했다. [3단계 연동 시험](Validation/RF-029/2026-12-21-drive-adapter.md)에서 Emulator의 v2 Wrapper와 DTC 공통 어댑터를 검증했다. [4단계 Docker 시험](Validation/RF-029/2026-12-21-docker-drive.md)에서 PP·PV 복귀와 즉시 재Homing을 확인했다. 이전 모드를 Homing으로 강제한 경계 시험에서 조기 완료 1건이 남았다. 5단계는 Windows Motion Server와 전용 EtherCAT 회선에서 진행한다. RF-030은 별도로 진행한다.
 3. **시간과 장애 관리** — RF-031은 RF-027·028 이후 어댑터 작업과 병행할 수 있다. 앞선 단일 축 시험에서는 시험 도구가 1배 기준의 누적 목표 Step을 제공한다. RF-032에서 프로파일별 복구와 공통 실행 장애를 함께 검증한다.
 4. **시스템 통합 검증** — RF-033의 에뮬레이터 시험과 RF-034의 실제 Omniverse 결과를 분리한다. 대상 환경을 확보하면 RF-034의 FMI 자료형·Wrapper 호환성 시험은 먼저 진행할 수 있다.
 

@@ -71,7 +71,8 @@ class FramePeer:
         raise AssertionError(f'SDO timeout {index:#x}:{sub}')
 
     def configure(self, i, rx_start, tx_start, sizes=None):
-        rx, tx = sizes or (6,6)
+        rx, tx = sizes or tuple(sum(entry & 0xff for entry in entries) // 8
+                                for entries in (self.rx, self.tx))
         for j,(base,length,ctl) in enumerate([(0x1000,128,0x26),(0x1400,128,0x22),
                                              (0x1800,rx,0x64),(0x1c00,tx,0x20)]):
             self.write(i,0x800+8*j,struct.pack('<HHBBBB',base,length,ctl,0,1,0))

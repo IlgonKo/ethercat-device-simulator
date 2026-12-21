@@ -1690,3 +1690,9 @@ Halt bit8 거부 예외 제거, FMU 전달 시에만 bit8 마스킹. OD 원본 �
 - [RF-029](RF/RF-029-cia402-drive-common-adapter.md) 3단계를 완료했다. F-KR 두 프리셋은 v2 전용이다. Wrapper는 축 종류, FMI 메타데이터와 공통 입출력을 검증한다. DTC는 Master의 OD를 보존하고 모델 입력의 B7에만 축별 최소 100 ms ON·OFF를 적용한다.
 - [시험 결과](Validation/RF-029/2026-12-21-drive-adapter.md)에 OD 변환, 패킷과 실제 FMU의 왕복, Copley 제한 범위, 단독 이미지 회귀와 로컬 UDP 결과를 기록했다. 기존 UDP 형식과 운영 설정은 유지했다.
 - 다음은 4단계 Docker 자동 통합 시험이다. Motion Server TD-061과 실물 버스 연계는 5단계에 진행한다.
+
+## 2026-12-21 — RF-029 — 4단계 Docker 드라이브 통합 시험
+
+- [시험 스크립트](../scripts/docker/dtc/test-drive.sh)를 추가했다. DTC 회귀 19건과 4축 단독 시험, Motion Server `6d68ef6`의 TD-061 처리 함수를 연결한 시험이 통과했다. PP·PV·Jog·정지, Homing, Fault Reset과 Copley 제한 범위를 검증했다. 정식 F-KR v2 두 축과 한 Step 완료·Fault 주입용 시험축을 구분했다.
+- [검증 기록](Validation/RF-029/2026-12-21-docker-drive.md)에 B4 처리 지연과 이전 완료 패킷 재전송 결과를 남겼다. PP·PV 복귀 후 즉시 재요청은 정상이다. 이전 모드를 Homing으로 강제하고 직전 B4 해제가 모델에 반영되기 전에 다시 요청한 경우에는 새 계산 없이 완료됐다. 준비 상태 확인 뒤 재요청한 비교 시험은 통과했다.
+- [RF-029](RF/RF-029-cia402-drive-common-adapter.md)는 진행 중이다. 같은 모드 재요청 경계의 지원 범위와 5단계 Windows Motion Server 물리 시험이 남았다. 운영 컨테이너와 제품 코드는 변경하지 않았다.

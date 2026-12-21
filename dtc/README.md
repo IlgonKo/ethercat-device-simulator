@@ -53,6 +53,18 @@ The [RF-029 adapter](../Doc/RF/RF-029-cia402-drive-common-adapter.md) converts O
 
 For a running simulation, a new Controlword bit 7 rising edge seen in an active axis snapshot produces at least 100 ms High followed by at least 100 ms Low on the external image. The original OD and all other bits retain the master's values. An edge during either interval is discarded. A held High cannot retrigger a reset. A new session, disabled axis image or communication fault cancels the hold. Check the fault before issuing a fresh request. The runtime forwards the latest valid Statusword without a delay on bit 15. Homing completion uses the current mode and bits 13, 12 and 10.
 
+### Offline drive tests
+
+With the emulator files and build inputs ready, run the [RF-029 suite](../scripts/docker/dtc/test-drive.sh) from the repository root. It builds disposable images and uses isolated loopback UDP and an offline EtherCAT master. The fourth axis uses a temporary FMU built from the linear v2 source for one-step Homing and fault injection. The installed FMUs stay unchanged.
+
+```bash
+bash scripts/docker/dtc/test-drive.sh
+```
+
+To exercise the TD-061 Homing handlers, set `RF029_MOTION_SERVER_ROOT` to an absolute path to a compatible Motion Server checkout and repeat the command. The script mounts five source packages read-only and supplies a test session and PDO boundary. It does not start the server or use a physical NIC.
+
+With that variable set, run `bash scripts/docker/dtc/test-drive.sh --stall-release` separately to check a forced previous mode of Homing with a delayed B4 release. This reproduces a premature completion on Motion Server `6d68ef6` and exits with a failure. PP and PV restoration are covered by the regular run. See the [test report](../Doc/Validation/RF-029/2026-12-21-docker-drive.md).
+
 ## Current boundary
 
 The M3 image exchanges I/O and drive data with the external endpoint. It keeps the latest completed Step as its target. Only the automated peer tests explicitly initialize and start a simulated run and advance targets. The product simulation clock follows in RF-031. A watchdog fault remains latched on the virtual drives across reconnects. Full recovery follows in RF-032. See the [automated tests](../Doc/Validation/RF-028/2026-12-21-runtime.md) and [physical EtherCAT results](../Doc/Validation/RF-028/2026-12-21-physical.md) for scope and measurements.
