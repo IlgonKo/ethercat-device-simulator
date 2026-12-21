@@ -4,7 +4,6 @@ from functional_model.diagnostics.logging import log
 import time
 import hashlib
 import json
-from functional_model.cia402_drive.adapter.registry import create_adapter
 from functional_model.diagnostics.python_timing import stamp
 from functional_model.diagnostics.fault import AxisFault, Diagnostic
 from functional_model.cia402_drive.adapter.errors import DeviceRejectedException
@@ -12,14 +11,23 @@ from functional_model.cia402_drive.adapter.errors import DeviceRejectedException
 TYPES = {'uint8': 'USINT', 'int8': 'SINT', 'uint16': 'UINT', 'int16': 'INT',
          'uint32': 'UDINT', 'int32': 'DINT', 'float32': 'REAL'}
 
+
+def create_adapter(device):
+    # Preserve the v1 factory without importing the local FMU stack in M3.
+    from functional_model.cia402_drive.adapter.registry import create_adapter as factory
+    return factory(device)
+
+
 class Model:
-    def __init__(self, device=None):
+    def __init__(self, device=None, *, adapter=None):
         self.device = device or dict(slave_index=0, id="axis-0", type="cia402-drive",
                                      model=dict(type="f_kr_cmmt", mode="linear"))
         self.store = None
         self.timing = None
-        self.preset = "linear_mm" if self.device["model"]["mode"] == "linear" else "rotary_deg"
-        self.adapter = create_adapter(self.device)
+        if adapter is None:
+            adapter = create_adapter(self.device)
+        self.adapter = adapter
+        self.preset = self.adapter.profile.description.preset
         self.profile = self.adapter.profile
         self.rx = self.profile.pdo_configuration.rxpdo_objects()
         self.tx = self.profile.pdo_configuration.txpdo_objects()
@@ -103,17 +111,20 @@ class Model:
             if k in projected else self.adapter.read_sdo(*k, self.entries[k]['bits']//8)).hex()) for k in keys]
         for field in ('session', 'request_id'):
             if field in request: response[field] = request[field]
+        self.log_snapshot(active, int.from_bytes(raw[:2], 'little'), result.get('feedback_valid',True))
+        return response
+
+    def log_snapshot(self, active, statusword, feedback_valid):
         if log.due('DEVICE', ('axis', self.device['slave_index'])):
             # Use existing OD values; never perform an SDO/FMI transaction to log.
             try:
                 od = self.adapter.od
                 log.emit('DEVICE', 'Axis', 'Axis snapshot (raw OD units)', slave=self.device['slave_index'],
                          id=self.device['id'], active=active, mode=od.read(0x6061,0),
-                         statusword='0x'+int.from_bytes(bytes.fromhex(result['data'])[:2], 'little').to_bytes(2,'big').hex(),
+                         statusword=f'0x{statusword:04x}',
                          target_position=od.read(0x607A,0), actual_position=od.read(0x6064,0),
-                         actual_velocity=od.read(0x606C,0), feedback_valid=result.get('feedback_valid',True))
+                         actual_velocity=od.read(0x606C,0), feedback_valid=feedback_valid)
             except Exception: log.exception('Axis snapshot unavailable')
-        return response
 
     def close(self):
         self.parameter_save.close()

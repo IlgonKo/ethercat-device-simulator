@@ -62,12 +62,12 @@ Orchestrator ── 운전 지령 ──▶ Motion Server
 | 동작 모델과 Wrapper | 드라이브 운전 상태 머신, 명령 수락, 궤적 생성, 위치·속도, 도달·Fault 등 지원 동작을 계산하고 일관된 결과 제공 |
 | Orchestrator | DT Only / Sync 결정, Pairing과 명령 분배, 공정 및 복구 정책 |
 
-EtherCAT Slave는 Omniverse의 응답이나 계산 완료를 기다리지 않고 EtherCAT 프레임을 처리한다. Device Profile Runtime은 같은 주기의 축·I/O 입력을 묶고, 완료 시점이 같은 전체 피드백을 한 번에 갱신한다. 프로세스 간에 PDO 매핑을 복제하거나 장치별 OD를 이중으로 관리하지 않는다. 모델 통신과 시간 관리는 Device Profile Runtime 내부 모듈로 둔다.
+EtherCAT Slave는 Omniverse의 응답이나 계산 완료를 기다리지 않고 EtherCAT 프레임을 처리한다. Device Profile Runtime은 주기 IPC 시점에 확보한 축·I/O의 최신 스냅샷을 사용하고, 같은 Step에서 완료한 전체 피드백을 한 번에 갱신한다. 프로세스 간에 PDO 매핑을 복제하거나 장치별 OD를 이중으로 관리하지 않는다. 모델 통신과 시간 관리는 Device Profile Runtime 내부 모듈로 둔다.
 
 ### M3 공통 실행 원칙 — 2026-12-21 리뷰 반영
 
 1. **운전 재개 방지** — 통신 장애 시 Omniverse의 Simulation Runtime이 모델 측에서 이전 축 운전을 취소하고 새 복구 절차 전까지 재개를 차단한다. 필요한 기능이 FMU에 없으면 모델 측 Wrapper가 보완한다. DTC의 합성 Fault와 모델의 실제 운전 취소를 각각 검증한다.
-2. **필수 전이 관측** — 배율과 한 번에 처리한 Step 수에 관계없이 Fault Reset의 CW B7 상승·해제와 재Homing의 SW B15 해제·재설정을 상대방이 관측할 수 있어야 한다. 최종 이미지만으로 사라지는 전이는 실행부와 공통 어댑터가 협력해 보존한다. 원시 UDP 계층은 CiA 402를 해석하지 않는다. [ADR-013](ADR-013-drive-model-interface.md)의 상태 의미와 최신 이미지 원칙은 유지한다.
+2. **필수 전이 관측** — 배율과 한 번에 처리한 Step 수에 관계없이 공통 어댑터가 관측해 전달한 Fault Reset의 CW B7 상승·해제와 재Homing의 SW B15 해제·재설정을 상대방이 관측할 수 있어야 한다. 최종 이미지만으로 사라지는 전이는 실행부와 공통 어댑터가 협력해 보존한다. 원시 UDP 계층은 CiA 402를 해석하지 않는다. [ADR-013](ADR-013-drive-model-interface.md)의 상태 의미와 최신 이미지 원칙은 유지한다.
 3. **장애 범위** — 정상적으로 계산된 개별 장치의 Fault는 해당 장치에 한정한다. 한 인스턴스의 실행 실패라도 공통 Step을 완료할 수 없으면 같은 Simulation Clock을 공유하는 전체 가상장치에 Model Execution Fault를 적용한다. 실제 장치의 정지·복구 정책은 상위 제어 경로에서 담당한다.
 
 ### 프로파일별 공통 어댑터
@@ -88,7 +88,9 @@ EtherCAT Slave는 Omniverse의 응답이나 계산 완료를 기다리지 않고
 
 ## 전체 가상장치의 비동기 일괄 교환
 
-`ACTIVE`에서 DTC는 **이번 EtherCAT 주기의 명령을 Omniverse로 보내고, 이번 응답에는 이미 확보한 최신 유효 상태를 사용한다.** 주기 N의 명령을 처리한 결과는 빨라도 N+1부터 Motion Server에 반환한다. N+1 응답을 구성할 때까지 새 결과가 도착하지 않으면 직전 상태를 유지한다. 고정된 한 주기 안에 계산이 끝난다는 보장은 없다.
+[RF-028](../RF/RF-028-device-profile-runtime.md)에 따라 `ACTIVE`에서 DTC는 **유효한 주기 IPC 요청 한 건당 전체 입력 이미지 한 건**을 보낸다. 입력값이 같아도 송신한다. DTC의 주기 입력 송신에는 별도 타이머를 두지 않으며 IPC를 건너뛴 회차와 개별 SDO 요청에는 입력을 보내지 않는다.
+
+UDP 수신과 세션·제어 처리는 주기 IPC 송신과 독립적이다. Device Profile Runtime은 외부 실행부의 응답을 기다리지 않고 최신 유효 피드백으로 IPC에 응답한다. Slave는 새 피드백을 검증한 후 이어지는 PDO 읽기에 반영한다. EtherCAT 교환과 IPC 요청의 횟수는 다를 수 있다.
 
 ### 주기 데이터 전송
 
@@ -105,7 +107,7 @@ DTC와 Omniverse는 각각 통신 모듈을 두고 **UDP Unicast로 세션 내 �
 | --- | --- |
 | 새 세션 수립·재연결 | 이전 세션의 WD와 수신 이력을 폐기하고 0에서 시작한다. `SESSION_REQ`, `SESSION_ESTABLISHED`, `SESSION_REJECTED`는 항상 0이다. 같은 요청의 재시도나 응답 중복으로 진행 중인 세션의 WD를 초기화하지 않는다. |
 | 첫 유효 입력 수신 전 | Omniverse가 먼저 보내는 `MODEL_OUTPUTS`의 WD는 0이다. 이 출력은 최초 피드백으로 사용할 수 있지만 왕복을 확인한 것은 아니다. |
-| DTC → Omniverse | `ACTIVE`의 첫 `MODEL_INPUTS`는 WD 1이다. 이후 응답을 기다리지 않고 매 EtherCAT 주기에 WD를 진행시킨다. 입력 데이터가 같아도 새 주기이면 WD가 진행한다. |
+| DTC → Omniverse | `ACTIVE`의 첫 `MODEL_INPUTS`는 WD 1이다. 이후 새 입력 이미지 송신마다 WD를 한 번 진행시킨다. 분할 조각별로 증가시키지 않는다. 주기 IPC 요청이 없으면 입력 WD도 진행하지 않는다. |
 | Omniverse → DTC | 마지막으로 수락한 유효 입력의 WD에 1을 더해 `MODEL_OUTPUTS`에 넣는다. 새 유효 입력이 없으면 출력 순번이 증가해도 WD는 그대로 유지한다. |
 | 순환 | UInt16 덧셈은 `(WD + 1) mod 65536`을 적용한다. 65535 다음은 0이다. 정상 주기 교환에서 0도 유효하며 세션 초기화로 간주하지 않는다. |
 
@@ -122,7 +124,7 @@ DTC와 Omniverse는 각각 통신 모듈을 두고 **UDP Unicast로 세션 내 �
 
 | 방향 | 한 이미지에 담는 데이터 | 적용 기준 |
 | --- | --- | --- |
-| DTC → Omniverse | 같은 EtherCAT 주기에서 구성한 전체 동작 모델 인스턴스의 표준 입력 | Omniverse가 완성된 입력 이미지를 같은 Simulation Step 경계에서 함께 적용한다. |
+| DTC → Omniverse | 주기 IPC의 단일 스냅샷에서 구성한 전체 동작 모델 인스턴스의 표준 입력 | Omniverse가 완성된 입력 이미지를 같은 Simulation Step 경계에서 함께 적용한다. |
 | Omniverse → DTC | 같은 Simulation Step 기준의 전체 동작 모델 인스턴스의 표준 출력 | DTC가 완성된 최신 출력 이미지를 한 번에 교체하고 이후 EtherCAT 응답에 사용한다. |
 
 ### 동작 모델 인스턴스 기준의 데이터 구성
@@ -339,25 +341,24 @@ DT Demo 예시에서 실린더 블록은 방향별로 각각 14바이트(5 + 7 +
 - EtherCAT 응답 경로는 Omniverse의 수신 확인이나 계산 완료를 기다리지 않는다. 이전 명령에 대한 결과가 없어도 다음 주기의 입력 전달을 계속한다.
 - DTC는 방향별로 최신 유효 이미지를 유지한다. 미처리 명령을 쌓거나 명령 이력을 순서대로 재생하지 않는다. 운전 명령 수락, PP Ack 및 목표 도달은 동작 모델이 판단한다. 전송 성공이나 기존 상태의 반복 반환으로 Ack를 만들지 않는다.
 - 응답 사이에 여러 결과가 도착하면 가장 최근의 유효한 모델 상태를 사용한다. 이전 세션 또는 더 오래된 결과로 상태를 되돌리지 않는다. 지연 중에는 서로 다른 계산 시점의 값들을 섞거나 위치를 임의로 추정하지 않는다.
-- EtherCAT 주기와 Omniverse의 Simulation Step은 독립적이다. DTC는 Time Gear에 맞춰 입력 전송 주기나 운전 지령의 물리량을 바꾸지 않는다.
+- EtherCAT 주기, 주기 IPC 실행 간격과 Omniverse의 Simulation Step은 서로 독립적이다. DTC는 Time Gear에 맞춰 입력 전송 주기나 운전 지령의 물리량을 바꾸지 않는다.
 
 ### 정상 교환과 지연 예시
 
-아래에서 C(N)은 N 주기의 전체 입력 이미지, S(N)은 C(N)을 반영한 전체 출력 이미지다. 최초 유효 상태를 받은 이후의 예시다.
+현재 세션의 첫 유효 출력 S0를 확인한 뒤의 예시다. C1·C2는 입력 이미지, S1은 나중에 수신한 유효 출력이다. 같은 입력값을 다시 보내도 새 이미지로 처리한다.
 
-| EtherCAT 주기 | Omniverse로 전달 | 응답 구성 시점까지 새로 받은 상태 | Motion Server에 반환 |
+| IPC 예정 회차 | 주기 IPC 처리 | DTC 입력 송신 | IPC 응답에 사용한 피드백 |
 | --- | --- | --- | --- |
-| N | C(N) | S(N−1) | S(N−1) |
-| N+1 | C(N+1) | S(N) | S(N) |
-| N+2 | C(N+2) | 없음 | S(N) 유지 |
-| N+3 | C(N+3) | 없음 | S(N) 유지 |
-| N+4 | C(N+4) | S(N+2), S(N+3) | S(N+3) |
+| 1 | 첫 요청 | C1, WD 1 | S0 |
+| 2 | 직전 요청 미완료로 건너뜀 | 없음 | 새 요청 없음 |
+| 3 | 다음 유효 요청, 입력값 동일 | C2, WD 2 | S0 유지 |
+| 4 | 다음 유효 요청, S1 수신 완료 | C3, WD 3 | S1 |
 
 ### 유효성 및 경계
 
 양방향에서 주기 데이터의 유효성 검사와 WD 갱신을 구분한다. Watchdog 만료 및 재연결 시에는 아래 세션 정책을 적용한다. 이전 세션의 상태를 초기값으로 사용하지 않는다.
 
-양쪽은 최신 유효 이미지로 교환하며 Omniverse가 모든 입력을 FIFO로 처리할 필요는 없다. [ADR-013](ADR-013-drive-model-interface.md)에 따라 DTC의 공통 어댑터가 축별 B7·B15의 유지 시간을 보완하고 Omniverse 실행부가 Step 경계에서 필수 전이의 관측을 보장한다. 통신 모듈은 이 비트들을 해석하지 않는다. Remote I/O의 순간 펄스와 모든 중간 지령의 관측은 보장하지 않는다. Remote I/O에도 공통 2 ms Step을 적용한다.
+양쪽은 최신 유효 이미지로 교환하며 Omniverse가 모든 입력을 FIFO로 처리할 필요는 없다. [ADR-013](ADR-013-drive-model-interface.md)에 따라 DTC의 공통 어댑터는 축별 B7 유지 규칙과 B15 ON 지연(TON)을 적용한다. B15 OFF는 즉시 반영하고 ON은 실제 시간으로 100 ms 연속 유지된 뒤 반영한다. Omniverse 실행부는 Step 경계에서 필수 전이의 관측을 보장한다. 통신 모듈은 이 비트들을 해석하지 않는다. Remote I/O의 순간 펄스와 모든 중간 지령의 관측은 보장하지 않는다. Remote I/O에도 공통 2 ms Step을 적용한다.
 
 ## 통신 세션 초기화 및 재연결
 
@@ -406,7 +407,7 @@ Omniverse는 세션을 해제한 시점부터 실제 시간 **10초** 동안 종
 | 2 | Omniverse → DTC · `SESSION_ESTABLISHED` | Omniverse는 성공 응답을 처음 송신할 때 첫 입력 대기를 시작한다. DTC는 해당 응답을 처음 수락할 때 `READY`로 전환하고 첫 출력 대기를 시작한다. 각자 5,000 ms를 적용한다. |
 | 3 | Omniverse → DTC · `MODEL_OUTPUTS` | Omniverse는 첫 입력을 기다리지 않고 현재 모델 상태를 완전한 출력 이미지로 주기 송신한다. 첫 유효 입력 전에는 WD를 0으로 유지한다. |
 | 4 | DTC 내부 처리 | 현재 세션의 첫 유효 출력 전체를 검증하고 상태를 확인해 장치별 정책에 따라 OD에 반영한다. `ACTIVE`로 전환해 최초 출력 대기를 종료한다. |
-| 5 | DTC → Omniverse · `MODEL_INPUTS` | DTC가 첫 입력(WD 1)을 송신하면서 반환 WD 감시를 시작한다. |
+| 5 | DTC → Omniverse · `MODEL_INPUTS` | DTC가 `ACTIVE` 전환 후 첫 유효 주기 IPC 요청에서 입력(WD 1)을 송신하면서 반환 WD 감시를 시작한다. |
 | 6 | Omniverse 내부 처리 | 첫 유효 입력을 수락하면서 최초 입력 대기를 종료하고 입력 WD 감시를 시작한다. |
 | 7 | Omniverse → DTC · `MODEL_OUTPUTS` | WD 1이 마지막 유효 입력이면 WD 2를 반환한다. DTC는 반환 WD의 진행을 확인하면 감시 기준 시각을 갱신한다. |
 

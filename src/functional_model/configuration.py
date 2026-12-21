@@ -121,20 +121,9 @@ def read_env(path):
     return result
 
 
-def load_environment(env, base_directory=None):
-    if 'DEVICE_SIMULATOR_CONFIG_FILE' in env:
-        raise ValueError('DEVICE_SIMULATOR_CONFIG_FILE removed; configure DEVICE_SIMULATOR_BUS in .env')
-    if 'DEVICE_SIMULATOR_AXIS_IDS' in env:
-        raise ValueError('DEVICE_SIMULATOR_AXIS_IDS renamed to DEVICE_SIMULATOR_AXIS_NAMES; keep existing name values to retain stored parameters and PDO mappings.')
-    if 'DEVICE_SIMULATOR_AXIS_PARAMETER_SETS' in env:
-        raise ValueError('DEVICE_SIMULATOR_AXIS_PARAMETER_SETS removed; parameters use state/<axis ID>.json. Move existing snapshots offline before starting.')
-    def required(key):
-        value = env.get(key, '')
-        if not value.strip():
-            raise ValueError(f'{key}: required')
-        return value.strip()
+def parse_devices(env, *, external=False):
     mappings = {}
-    keys = ('NAMES', 'MODELS', 'MODES')
+    keys = ('NAMES', 'MODES') if external else ('NAMES', 'MODELS', 'MODES')
     for suffix in keys:
         key = 'DEVICE_SIMULATOR_AXIS_' + suffix
         values = {}
@@ -147,7 +136,7 @@ def load_environment(env, base_directory=None):
     devices = []
     indices = set()
     bus_indices = set()
-    for entry in required('DEVICE_SIMULATOR_BUS').split(','):
+    for entry in env.get('DEVICE_SIMULATOR_BUS', '').split(','):
         parts=[part.strip() for part in entry.split(':')]
         if len(parts) not in (3,4) or not re.fullmatch(r'0|[1-9][0-9]*', parts[0]):
             raise ValueError('DEVICE_SIMULATOR_BUS: expected index:axis:cia402-drive or index:io:cpx_ap_i_ec:id')
@@ -163,14 +152,36 @@ def load_environment(env, base_directory=None):
         indices.add(index)
         if any(index not in values for values in mappings.values()):
             raise ValueError(f'Missing axis mapping for slave {index}')
-        devices.append(dict(slave_index=index, id=mappings['NAMES'][index], type='cia402-drive',
-                            model=dict(type=mappings['MODELS'][index], mode=mappings['MODES'][index])))
+        axis = dict(slave_index=index, id=mappings['NAMES'][index], type='cia402-drive')
+        mode = mappings['MODES'][index]
+        if external:
+            axis['mode'] = mode
+        else:
+            axis['model'] = dict(type=mappings['MODELS'][index], mode=mode)
+        devices.append(axis)
     if any(set(values) != indices for values in mappings.values()):
         raise ValueError('Axis mapping indices must exactly match DEVICE_SIMULATOR_BUS')
     allowed = {'DEVICE_SIMULATOR_AXIS_' + key for key in keys}
     unused = {key for key in env if key.startswith('DEVICE_SIMULATOR_AXIS_')} - allowed
     if unused:
         raise ValueError(f'Unknown axis settings: {sorted(unused)}')
+    return devices
+
+
+def load_environment(env, base_directory=None):
+    if 'DEVICE_SIMULATOR_CONFIG_FILE' in env:
+        raise ValueError('DEVICE_SIMULATOR_CONFIG_FILE removed; configure DEVICE_SIMULATOR_BUS in .env')
+    if 'DEVICE_SIMULATOR_AXIS_IDS' in env:
+        raise ValueError('DEVICE_SIMULATOR_AXIS_IDS renamed to DEVICE_SIMULATOR_AXIS_NAMES; keep existing name values to retain stored parameters and PDO mappings.')
+    if 'DEVICE_SIMULATOR_AXIS_PARAMETER_SETS' in env:
+        raise ValueError('DEVICE_SIMULATOR_AXIS_PARAMETER_SETS removed; parameters use state/<axis ID>.json. Move existing snapshots offline before starting.')
+    def required(key):
+        value = env.get(key, '')
+        if not value.strip():
+            raise ValueError(f'{key}: required')
+        return value.strip()
+    required('DEVICE_SIMULATOR_BUS')
+    devices = parse_devices(env)
     for device in devices:
         if device['type']=='cia402-drive' and device['model']['type'] in ('copley_drive_sim', 'f_kr_cmmt'):
             folder = env.get('DEVICE_SIMULATOR_FMU_DIR', './model_artifacts').strip()

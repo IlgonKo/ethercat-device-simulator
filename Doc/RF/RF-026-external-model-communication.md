@@ -23,7 +23,7 @@ Device Twin Coupler(DTC)와 외부 실행부가 같은 바이너리 계약으로
 | 시뮬레이션 제어 | 작업별 요청 발행과 응답 추적 | 요청 중복 판정과 처리 상태·결과 반환 |
 | 감시 | 반환 WD 감시 및 Device Profile Runtime에 통신 장애 통보 | 입력 WD 감시 및 FMU Runtime에 통신 장애 통보 |
 
-- 양쪽 모두 독립 수신 스레드가 검증을 마친 최신 전체 Process Image를 원자적으로 교체한다. 송신은 각 실행부의 주기에 맞춰 수신과 독립적으로 진행한다. 첫 유효 출력 전에는 DTC가 입력을 보내지 않는다.
+- 양쪽 모두 독립 수신 스레드가 검증을 마친 최신 전체 Process Image를 원자적으로 교체한다. 송신은 수신과 독립적으로 진행한다. 첫 유효 출력 전에는 DTC가 입력을 보내지 않는다. [RF-028](RF-028-device-profile-runtime.md)에서 DTC는 `ACTIVE` 중 유효한 주기 IPC 요청마다 `cycle(rows, target_step)`을 한 번 호출한다. 외부 실행부는 자체 주기로 출력을 송신한다.
 - 정상 감시 구간에 새 출력이 없으면 직전 유효 출력을 유지한다. EtherCAT 응답 경로는 UDP 수신이나 모델 계산을 기다리지 않는다. WD 만료 후 장치별 처리는 [RF-032](RF-032-external-model-fault-recovery.md)를 따른다.
 - [RF-027](RF-027-fmu-runtime-emulator.md)의 통신 모듈은 이후 Omniverse로 이식한다. FMPy·ovFMI·USD 호출은 모듈 밖의 실행부에서 담당한다. [RF-028](RF-028-device-profile-runtime.md)의 통신 모듈도 EtherCAT 드라이버와 독립적으로 시험할 수 있어야 한다.
 

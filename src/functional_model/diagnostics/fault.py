@@ -5,11 +5,11 @@ import uuid
 
 
 class Diagnostic:
-    def __init__(self, code, axis, detail, *, latching=True, level='fault', context=None):
+    def __init__(self, code, axis, detail, *, latching=True, level='fault', context=None, source_type='axis'):
         self.value = dict(diagnostic_id=str(uuid.uuid4()),
             definition=dict(code=code, level=level, title=code,
                             description=detail, latching=latching),
-            source=dict(type='axis', index=axis),
+            source=dict(type=source_type, index=axis),
             history=dict(occurred_at=time.time(), acknowledged_at=None, resolved_at=None),
             detail=detail, context=context or {})
         self.log('detected')

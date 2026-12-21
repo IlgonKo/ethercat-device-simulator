@@ -6,6 +6,7 @@ __pycache__/
 
 /state/
 /.env
+/dtc/.env
 
 *.egg-info/
 

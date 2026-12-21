@@ -1523,7 +1523,7 @@ Halt bit8 거부 예외 제거, FMU 전달 시에만 bit8 마스킹. OD 원본 �
 ## 2026-12-18 — M3 주기 교환과 짧은 신호 처리 합의 · TD-009 등록
 
 - [ADR-012](Design/ADR-012-external-model-interface.md)에 매 주기 비동기 전송, 양방향 WD 진행 감시와 만료 시 세션 무효화·주기 송신 중단을 반영했다. 통신 복구만으로 기존 운전을 재개하지 않는다. WD의 바이너리 배치는 미확정이다.
-- [ADR-013](Design/ADR-013-drive-model-interface.md)에 공통 어댑터가 축별로 모델 입력 B7을 최소 ON/OFF 각 100 ms(초기값), Homing 중 실제로 관측한 B15 OFF를 최소 3 EtherCAT 사이클 유지하도록 기록했다. 일반 명령 FIFO는 두지 않는다.
+- [ADR-013](Design/ADR-013-drive-model-interface.md)에 공통 어댑터가 축별로 모델 입력 B7을 최소 ON/OFF 각 100 ms(초기값), Homing 중 실제로 관측한 B15 OFF를 당시 최소 3 EtherCAT 사이클 유지하도록 기록했다. 이후 [RF-028](RF/RF-028-device-profile-runtime.md) 논의에서 축별 TON 방식으로 변경했다. OFF는 즉시 반영하고 ON은 실제 시간으로 100 ms 연속 유지된 뒤 반영한다. 일반 명령 FIFO는 두지 않는다.
 - Motion Server TD-058 개발 작업 트리의 명령 처리 코드와 F-KR 코어를 이용한 오프라인 비교에서 8 ms PDO, 20 ms 모델 입력 관측, 시작 위상 0~19 ms의 20개 조건을 시험했다. PP는 20개 모두 Ack를 확인했다. 기존 2사이클 B7 요청은 4개 조건에서 관측되지 않았다. 이 결과는 변경 전 비교이며 실제 UDP 손실률이나 M3 연동 검증 결과가 아니다.
 - B7 High 유지 중 새 Fault를 주입하면 다시 해제되는 현행 코어 동작을 재현했다. [TD-009](TD/TD-009-f-kr-fault-reset-rising-edge.md)에 F-KR 직선·회전 FMU의 상승 에지 처리와 회귀 조건을 등록했다. TD-003의 완료 상태는 유지한다. 이번 작업은 설계 문서와 TD 등록까지이며 코드·FMU·운영 설정 변경은 없다.
 
@@ -1629,3 +1629,15 @@ Halt bit8 거부 예외 제거, FMU 전달 시에만 bit8 마스킹. OD 원본 �
 - [RF-027](RF/RF-027-fmu-runtime-emulator.md)의 전용 이미지·Compose·운영 스크립트와 Linux 호스트용 모의 DTC 검증 도구를 추가했다. 로컬 UDP로만 시험했으며 FMU와 모델 설정은 읽기 전용으로 연결했다.
 - [검증 결과](Validation/RF-027/2026-12-21-docker.md) 기준 컨테이너 자동 시험 51건을 통과했다. 혼합 5종의 5분 연속 운전과 1축·3축·혼합·DT Demo 구성의 재기동을 확인했다.
 - 운영 Soft ESC와 Motion Server는 그대로 유지했다. 시험용 컨테이너와 전용 네트워크를 정리했다. 다음 작업은 [RF-028](RF/RF-028-device-profile-runtime.md)이다.
+
+## 2026-12-21 — RF-028 주기 IPC와 UDP 송신 정책
+
+- [RF-028](RF/RF-028-device-profile-runtime.md)과 [ADR-012](Design/ADR-012-external-model-interface.md)에 따라 기존 마스터 주기 단위의 입력 전달을 독립 고정 주기 IPC의 최신 스냅샷 방식으로 변경했다. IPC 간격 2 ms는 시험 후보로 두었다.
+- `ACTIVE`에서 유효한 주기 IPC 요청마다 입력 이미지 한 건을 송신한다. 수신은 비동기로 유지한다. IPC 회차를 건너뛰거나 개별 SDO를 처리할 때는 입력을 송신하지 않는다. 관련 시험 기준을 추가했으며 구현과 통합 검증은 진행 전이다.
+
+## 2026-12-21 — RF-028 Device Profile Runtime 1~4단계
+
+- [RF-028](RF/RF-028-device-profile-runtime.md)에 다섯 단계의 구현 계획을 기록했다. 장치 OD와 저장 기능을 로컬 FMU 실행에서 분리했다. 축과 CPX의 최신 이미지를 C++에서 한 요청으로 묶고 Python에서 RF-026 UDP 통신 모듈과 연결했다.
+- [전용 Docker 구성](../dtc/README.md)과 자동 시험을 추가했다. 물리 NIC 없이 KickCAT 프레임과 SDO, IPC 지연 및 누락, 장치·세션 Watchdog, 외부 실행부 지연 기동과 재연결을 검증했다. 수신 중단 중에도 KickCAT 내부 Watchdog이 동작하도록 수정했다.
+- [시험 결과](Validation/RF-028/2026-12-21-runtime.md)는 RF-028 14건, C++ 8건, 기존 M3 51건, 단위 시험 164건 통과다. 운영 Soft ESC와 Motion Server는 재시작하지 않았다.
+- RF-028은 진행 중이다. 5단계에서는 Windows Motion Server와 전용 eno1 직결 후 실제 WKC와 IPC 1·2·4 ms 후보를 비교한다.

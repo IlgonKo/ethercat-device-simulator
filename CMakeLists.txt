@@ -69,3 +69,8 @@ target_include_directories(test_runtime_logging PRIVATE src/ethercat_slave)
 target_compile_features(test_runtime_logging PRIVATE cxx_std_17)
 target_link_libraries(test_runtime_logging PRIVATE kickcat_simulation Threads::Threads)
 add_test(NAME runtime_logging_smoke COMMAND test_runtime_logging)
+
+add_executable(test_ipc_schedule tests/integration/test_ipc_schedule.cc)
+target_include_directories(test_ipc_schedule PRIVATE src/ethercat_slave/ipc)
+target_compile_features(test_ipc_schedule PRIVATE cxx_std_17)
+add_test(NAME ipc_schedule COMMAND test_ipc_schedule)

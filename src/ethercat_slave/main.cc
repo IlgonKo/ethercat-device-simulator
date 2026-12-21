@@ -23,6 +23,8 @@
 #include "diagnostics/timing.h"
 #include "ipc/async_model_client.h"
 #include "ipc/sdo_gateway.h"
+#include "ipc/batch.h"
+#include "ipc/offline_socket.h"
 
 using json = nlohmann::json;
 using namespace kickcat;
@@ -76,6 +78,8 @@ int main(int argc,char** argv) {
         std::vector<bool> pending_active(paths.size(),false);
         std::vector<uint64_t> request_ids(paths.size(),0);
         auto session=std::to_string(::getpid());
+        std::unique_ptr<dtc::Batch> batch;
+        bool m3 = fleet && spec.value("runtime","")=="dtc";
         std::vector<EmulatedESC*> escs;
         bool host_failed=false;
         std::vector<json> mapping_diagnostics(paths.size());
@@ -162,7 +166,7 @@ int main(int argc,char** argv) {
                     std::memcpy(entry.data,&value,(entry.bitlen+7)/8);
                 }
             }
-            gateway.submit=[&model,&slaves,&host_failed,&feedback,mapping,fleet,i](json message){
+            gateway.submit=[&model,&slaves,&host_failed,&feedback,&batch,mapping,fleet,i](json message){
                 auto index=message.at("index").get<uint16_t>();auto sub=message.at("subindex").get<uint8_t>();
                 if(index==0x1600 || index==0x1a00 || index==0x1c12 || index==0x1c13) {
                     std::promise<json> result;
@@ -180,6 +184,7 @@ int main(int argc,char** argv) {
                     return result.get_future().share();
                 }
                 if(fleet)message["slave_index"]=i;
+                if(batch && message.at("op")=="write")message["rx_sequence"]=batch->sequence(i);
                 return model.submit(std::move(message));
             };
             cmmt::mappingHooks[sim.pdo.get()]=[&,i,mapping,store]() {
@@ -463,7 +468,7 @@ int main(int argc,char** argv) {
             return 0;
         }
         if(std::string(argv[1])=="--validate") {
-            if(timing.enabled()) {
+            if(timing.enabled() && !m3) {
                 for(size_t i=0;i<slaves.size();++i)if(!fixed_io[i])request(i,{{"op","idle"}});
                 timing.flush("validation");
             }
@@ -492,6 +497,10 @@ int main(int argc,char** argv) {
         };
         auto pump=[&]() {
             if(!model.failure().empty())fail_host(model.failure());
+            if(batch && !host_failed) {
+                try {batch->pump(model,feedback,fixed_io,inactive_confirmed,timing);}
+                catch(std::exception const& e) {fail_host(e.what());}
+            }
             if(io_pending.valid() && io_pending.wait_for(std::chrono::seconds(0))==std::future_status::ready) {
                 try {
                     auto response=io_pending.get();
@@ -542,7 +551,7 @@ int main(int argc,char** argv) {
                 }
                 if(host_failed) {
                     uint16_t sw=0;decode(feedback[i].at({0x6041,0}),&sw,2);
-                    sw=(sw & ~0x106f)|8;feedback[i][{0x6041,0}]=hex(&sw,2);
+                    sw=(sw & ~(batch ? 0x146f : 0x106f))|8;feedback[i][{0x6041,0}]=hex(&sw,2);
                 }
                 if(mappings[i]->active()) {
                     size_t offset=0;
@@ -556,7 +565,7 @@ int main(int argc,char** argv) {
                     sim.pdo->updateInput();
             }
             auto now=cmmt::TimingClock::now();
-            if(has_io && !host_failed && !io_pending.valid() && now>=io_next) {
+            if(!batch && has_io && !host_failed && !io_pending.valid() && now>=io_next) {
                 json snapshots=json::array();
                 for(size_t i=0;i<fixed_io.size();++i)if(fixed_io[i])snapshots.push_back(fixed_io[i]->snapshot(i));
                 io_pending=model.submit({{"op","io_exchange"},{"session",session},{"request_id",++io_request_id},{"stations",snapshots}});
@@ -671,10 +680,13 @@ int main(int argc,char** argv) {
             return 0;
         }
         // Dedicated Linux NIC: avoid master helper's unconditional printf output.
-        auto socket=std::make_shared<Socket>();
+        std::shared_ptr<AbstractSocket> socket;
+        if(m3 && std::string(argv[1])=="--offline")socket=std::make_shared<dtc::OfflineSocket>();
+        else socket=std::make_shared<Socket>();
         socket->open(argv[1]);
         softesc::logging::emit("SYSTEM","EtherCAT","NIC opened",{{"interface",argv[1]}});
         socket->setTimeout(std::chrono::milliseconds(has_io?1:10));
+        if(m3)batch=std::make_unique<dtc::Batch>(paths.size(),spec.at("ipc_period_us").get<int>(),session);
         while(running) {
             timing.due();
             pump();
@@ -682,10 +694,27 @@ int main(int argc,char** argv) {
             // readFrame() is a master helper which clears the EtherCAT length.
             // A simulator must preserve that header while routing the original frame.
             auto read_start=cmmt::TimingClock::now();
+            if(batch)socket->setTimeout(host_failed?std::chrono::milliseconds(1):batch->wait());
             auto n=socket->read(frame.data(),ETH_MAX_SIZE);
             auto received=cmmt::TimingClock::now();
             timing.add("socket_read_wait",read_start,received);
-            for(size_t i=0;i<slaves.size();++i)if(fixed_io[i])runRoutine(i);
+            for(size_t i=0;i<slaves.size();++i) {
+                if(batch && n<0) {
+                    // EmulatedESC checks its PDO watchdog in processDatagram().
+                    // Tick that local logic without an Ethernet frame, logical
+                    // write, Rx generation or change to any on-wire WKC.
+                    auto& sim=*slaves[i];
+                    DatagramHeader nop{};
+                    nop.command=Command::NOP;
+                    uint16_t ignored=0;
+                    uint8_t unused=0;
+                    sim.esc->processDatagram(&nop,&unused,&ignored);
+                    runRoutine(i);
+                    if(!fixed_io[i])
+                        batch->sample(i,sim.slave->state()==State::OPERATIONAL,false,
+                                      sim.output.data(),*mappings[i],hex,inactive_confirmed);
+                } else if(fixed_io[i])runRoutine(i);
+            }
             pump();
             if(n<static_cast<int>(sizeof(EthernetHeader)+sizeof(EthercatHeader)))continue;
             if(frame.ethernet()->type!=ETH_ETHERCAT_TYPE)continue;
@@ -720,6 +749,11 @@ int main(int argc,char** argv) {
                 if(state==State::SAFE_OP && pdo[i])sim.slave->validateOutputData();
                 if(fixed_io[i]) {fixed_io[i]->sample(pdo[i]);continue;}
                 bool active=state==State::OPERATIONAL;
+                if(batch) {
+                    batch->sample(i,active,pdo[i],sim.output.data(),*mappings[i],hex,inactive_confirmed);
+                    if(active && pdo[i])++cycled;
+                    continue;
+                }
                 if(!host_failed && !pending[i].valid() && ((active && pdo[i]) || (!active && !inactive_confirmed[i]))) {
                     json values=json::array(), reads=json::array();
                     if(active) {

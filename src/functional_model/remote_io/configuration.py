@@ -129,6 +129,10 @@ def validate_bindings(devices, models):
     by_id={m['id']:m for m in models}
     if len(by_id)!=len(models):raise ValueError('Duplicate behaviour instance')
     for m in models:validate_preset(m['preset'])
+    validate_signal_links(devices, {k:v['preset']['model'] for k,v in by_id.items()})
+
+
+def validate_signal_links(devices, interfaces):
     used_channels=set();used_signals=set()
     for device in devices:
         if device['type']!='cpx-ap-i-ec':continue
@@ -138,8 +142,8 @@ def validate_bindings(devices, models):
             if type(b['slot']) is not int or type(b['channel']) is not int:raise ValueError('Integer slot/channel required')
             key=(b['slot'],b['kind'],b['channel']);ck=(device['id'],)+key;sk=(b['instance'],b['signal'])
             if key not in channels:raise ValueError('Unknown IO channel')
-            if b['instance'] not in by_id:raise ValueError('Unknown behaviour instance')
-            kind=by_id[b['instance']]['preset']['model']
+            if b['instance'] not in interfaces:raise ValueError('Unknown behaviour instance')
+            kind=interfaces[b['instance']]
             if SIGNALS[kind].get(b['signal'])!=b['kind']:raise ValueError('Model signal direction/type mismatch')
             if ck in used_channels or sk in used_signals:raise ValueError('Bindings must be globally 1:1')
             used_channels.add(ck);used_signals.add(sk)

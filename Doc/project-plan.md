@@ -6,11 +6,11 @@
 
 M3부터 이 제품명을 사용한다. DTC는 실제 제어 시스템과 외부 동작 모델을 공통 EtherCAT 인터페이스로 연결하고 시뮬레이션 시간 진행을 제어한다. Soft ESC v1.0의 릴리즈 기록 및 기존 실행 명칭은 유지한다.
 
-**RF-026·027 완료 · Docker 기반 Linux FMU와 모의 DTC 연동 검증 완료 · 물리 EtherCAT 연동 예정.** [ADR-012](Design/ADR-012-external-model-interface.md)에 따라 DTC는 프로파일별 공통 어댑터로 외부 동작 모델을 EtherCAT에 연결한다. Omniverse에서 FMU와 필요한 Wrapper를 같은 시뮬레이션 시간으로 실행한다. 기존 v1.0의 로컬 실행 검증은 유지한다. M3 전환 이후 로컬 실행 경로의 병행 지원 여부는 미정이다.
+**RF-026·027 완료 · RF-028의 1~4단계 자동 검증 완료 · 물리 EtherCAT 연동 대기.** [ADR-012](Design/ADR-012-external-model-interface.md)에 따라 DTC는 프로파일별 공통 어댑터로 외부 동작 모델을 EtherCAT에 연결한다. Omniverse에서 FMU와 필요한 Wrapper를 같은 시뮬레이션 시간으로 실행한다. 기존 v1.0의 로컬 실행 검증은 유지한다. M3 전환 이후 로컬 실행 경로의 병행 지원 여부는 미정이다.
 
 ### M3 구현 계획
 
-[RF 목록](RF/README.md)의 제품 항목 31건에는 M3 9건이 포함된다. RF-026과 RF-027은 **완료**, 나머지 7건은 예정이다. [독립 UDP 시험](Validation/RF-026/2026-12-21-udp.md)을 통과했다. [RF-027 1~4단계](Validation/RF-027/2026-12-21-emulator.md)와 [5단계 Docker 통합](Validation/RF-027/2026-12-21-docker.md)을 검증했다. 다음 단계는 RF-028의 Device Profile Runtime이다. 외부 실행부 측 모듈은 이후 Omniverse로 이식한다. 각 작업의 범위와 합격 기준은 개별 문서에서 관리한다.
+[RF 목록](RF/README.md)의 제품 항목 31건에는 M3 9건이 포함된다. RF-026과 RF-027은 **완료**, RF-028은 **진행 중**, 나머지 6건은 예정이다. [독립 UDP 시험](Validation/RF-026/2026-12-21-udp.md)을 통과했다. [RF-027 1~4단계](Validation/RF-027/2026-12-21-emulator.md)와 [5단계 Docker 통합](Validation/RF-027/2026-12-21-docker.md)을 검증했다. [Device Profile Runtime의 1~4단계 시험](Validation/RF-028/2026-12-21-runtime.md)을 통과했다. 다음은 Windows Motion Server와 시험 전용 eno1을 사용하는 RF-028 5단계다. 외부 실행부 측 모듈은 이후 Omniverse로 이식한다. 각 작업의 범위와 합격 기준은 개별 문서에서 관리한다.
 
 | 단계 | 작업 | 선행 RF | 주요 검증 |
 | --- | --- | --- | --- |
@@ -62,11 +62,11 @@ M3부터 이 제품명을 사용한다. DTC는 실제 제어 시스템과 외부
 
 ### 짧은 신호의 관측 — 설계 합의
 
-[ADR-013](Design/ADR-013-drive-model-interface.md)에 따라 DTC 공통 어댑터가 Master의 새 Fault Reset 상승 에지를 모델 입력으로 전달할 때 B7 ON·OFF를 각각 최소 100 ms 유지한다(초기값). Fault 해제까지 연장하거나 자동 재시도하지 않는다. Homing 중 유효 출력에서 실제로 관측한 B15 하강은 최소 3 EtherCAT 사이클 동안 OFF로 반환한다. 수신하지 못한 신호를 생성하지 않는다. Omniverse 실행부는 가속 또는 Step 일괄 처리 중에도 실제 필수 전이를 보존한다. B7·B15의 유지 시간만으로 관측을 보장할 수 없다. Omniverse에 별도 FIFO나 실행 Scheduler를 요구하지 않는다.
+[ADR-013](Design/ADR-013-drive-model-interface.md)에 따라 DTC 공통 어댑터가 Master의 새 Fault Reset 상승 에지를 모델 입력으로 전달할 때 B7 ON·OFF를 각각 최소 100 ms 유지한다(초기값). Fault 해제까지 연장하거나 자동 재시도하지 않는다. 최초 Homing과 재Homing의 B15에는 축별 ON 지연(TON)을 적용한다. OFF이면 즉시 OFF를 반영하고 타이머를 초기화한다. ON이 실제 시간으로 100 ms 연속 유지되면 ON을 반영한다. 수신하지 못한 신호를 생성하지 않는다. Omniverse 실행부는 가속 또는 Step 일괄 처리 중에도 실제 필수 전이를 보존한다. B7 유지와 B15 ON 지연만으로 모든 전이의 관측을 보장할 수 없다. Omniverse에 별도 FIFO나 실행 Scheduler를 요구하지 않는다.
 
 ### 전체 가상장치의 주기 데이터 일괄 교환 — 설계 합의
 
-[ADR-012](Design/ADR-012-external-model-interface.md)에 따라 `ACTIVE`에서는 매 EtherCAT 주기에 현재 입력을 전달하고 최신 유효 출력을 반환한다. 주기 N의 명령 결과는 N+1부터 반영할 수 있다. 새 결과가 없으면 직전 출력을 유지하면서 장기 미수신을 감시한다. DTC는 명령 큐와 이력 재생 없이 방향별로 하나의 Process Image를 관리한다. 모든 가상 Drive와 Remote I/O에 연결된 동작 모델을 인스턴스 단위로 묶어 동일 EtherCAT 주기의 입력과 동일 Simulation Step의 출력을 각각 일괄 교환한다. OD 변환과 채널 바인딩은 DTC가 담당한다. Omniverse는 EtherCAT 구성 정보 없이 인스턴스별 표준 신호를 교환한다.
+[ADR-012](Design/ADR-012-external-model-interface.md)에 따라 `ACTIVE`에서는 [RF-028](RF/RF-028-device-profile-runtime.md)의 유효한 주기 IPC 요청마다 입력 이미지 한 건을 송신하고 최신 유효 출력으로 IPC에 응답한다. 별도 입력 송신 타이머를 두지 않는다. 건너뛴 회차와 개별 SDO 요청에는 입력을 송신하지 않는다. 새 결과가 없으면 직전 출력을 유지하면서 장기 미수신을 감시한다. DTC는 명령 큐와 이력 재생 없이 방향별로 하나의 Process Image를 관리한다. 모든 가상 Drive와 Remote I/O에 연결된 동작 모델을 인스턴스 단위로 묶어 동일 시점에 확보한 최신 입력 스냅샷과 동일 Simulation Step의 출력을 각각 일괄 교환한다. OD 변환과 채널 바인딩은 DTC가 담당한다. Omniverse는 EtherCAT 구성 정보 없이 인스턴스별 표준 신호를 교환한다.
 
 양쪽은 축과 I/O 동작 모델을 통틀어 고유한 이름을 사전에 맞춘다. 양방향 모두 매 주기 인스턴스별로 이름 길이, 가변 길이 ASCII 이름(1~64바이트), 인터페이스 종류, 데이터 길이와 표준 신호를 함께 보낸다. 세션 동안 각 방향의 인스턴스 순서를 고정하고 초기화 때 확보한 버퍼와 검증된 데이터 오프셋을 재사용한다.
 
@@ -98,7 +98,7 @@ DTC가 요청한 인스턴스 전체에 대해 이름, 인터페이스 종류와
 
 ### 양방향 Watchdog과 장치별 복구 — 설계 합의
 
-새 세션의 WD 초기값은 0이다. 세션 메시지와 첫 유효 입력 전 출력은 0을 사용한다. DTC는 첫 입력을 1로 시작해 매 주기 WD를 진행시킨다. Omniverse는 마지막 유효 입력 WD에 1을 더한 값을 반환한다. 65535 다음은 0으로 순환한다. 새 입력 이미지가 없으면 반환 WD도 유지한다. 양쪽은 상대 WD가 진행하지 않은 실제 경과 시간을 감시하며 만료 시 세션을 무효화하고 주기 송신을 중단한다. 모델의 명령 수락은 장치 피드백으로 확인한다. 정상 교환 중 감시 기준은 Time Gear와 무관하게 양쪽 모두 500 ms다. DTC는 첫 입력 송신 시 반환 WD 감시를 시작한다. Omniverse는 첫 유효 입력 수신 시 입력 WD 감시를 시작한다.
+새 세션의 WD 초기값은 0이다. 세션 메시지와 첫 유효 입력 전 출력은 0을 사용한다. DTC는 첫 입력을 1로 시작해 입력 이미지 송신마다 WD를 한 번 진행시킨다. Omniverse는 마지막 유효 입력 WD에 1을 더한 값을 반환한다. 65535 다음은 0으로 순환한다. 새 입력 이미지가 없으면 반환 WD도 유지한다. 양쪽은 상대 WD가 진행하지 않은 실제 경과 시간을 감시하며 만료 시 세션을 무효화하고 주기 송신을 중단한다. 모델의 명령 수락은 장치 피드백으로 확인한다. 정상 교환 중 감시 기준은 Time Gear와 무관하게 양쪽 모두 500 ms다. DTC는 첫 입력 송신 시 반환 WD 감시를 시작한다. Omniverse는 첫 유효 입력 수신 시 입력 WD 감시를 시작한다.
 
 모델 통신 장애 시 EtherCAT 응답을 유지하고 세션의 가상축에 Fault를 합성한다. 새 세션의 최초 유효 피드백을 확인한 뒤에도 가상축은 새 Fault Reset·Enable·새 명령을 기다린다. Remote I/O는 장애 중 DI·AI를 유지하고 DO·AO를 계속 수신한다. 복구 후에는 새 출력 변경이나 별도 Reset 없이 최신 유효 DO·AO를 적용한다. Omniverse 실행부는 기존 운전 취소와 자동 재개 차단을 보장한다. 개별 장치 Fault는 해당 장치에 한정한다. 공통 Step 완료 불가 또는 지속적인 성능 미달은 전체 Model Execution Fault로 처리하며 통신 복구만으로 해제하지 않는다. 상세 조건은 [ADR-012](Design/ADR-012-external-model-interface.md)를 따른다.
 
