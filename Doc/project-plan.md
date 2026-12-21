@@ -1,8 +1,52 @@
-# Soft ESC 설계 및 진행 계획
+# Device Twin Coupler(DTC) 설계 및 진행 계획
 
-## M3 설계 — 2026-12-18
+## M3 설계 — 2026-12-21
 
-**구조 합의 완료 · 구현 미착수.** [ADR-012](Design/ADR-012-external-model-interface.md)에 따라 Soft ESC는 프로파일별 공통 어댑터로 외부 동작 모델을 EtherCAT에 연결한다. Omniverse에서 FMU와 필요한 Wrapper를 같은 시뮬레이션 시간으로 실행한다. 기존 v1.0의 로컬 실행 검증은 유지한다. M3 전환 이후 로컬 실행 경로의 병행 지원 여부는 미정이다.
+**Device Twin Coupler(DTC) · Fieldbus Integration & Simulation Time Control**
+
+M3부터 이 제품명을 사용한다. DTC는 실제 제어 시스템과 외부 동작 모델을 공통 EtherCAT 인터페이스로 연결하고 시뮬레이션 시간 진행을 제어한다. Soft ESC v1.0의 릴리즈 기록 및 기존 실행 명칭은 유지한다.
+
+**RF-026 통신 모듈 검증 완료 · 실제 FMU와 EtherCAT 연동 예정.** [ADR-012](Design/ADR-012-external-model-interface.md)에 따라 DTC는 프로파일별 공통 어댑터로 외부 동작 모델을 EtherCAT에 연결한다. Omniverse에서 FMU와 필요한 Wrapper를 같은 시뮬레이션 시간으로 실행한다. 기존 v1.0의 로컬 실행 검증은 유지한다. M3 전환 이후 로컬 실행 경로의 병행 지원 여부는 미정이다.
+
+### M3 구현 계획
+
+[RF 목록](RF/README.md)의 제품 항목 31건 중 M3 9건 중 RF-026은 **완료**, 8건은 예정이다. [독립 UDP 시험](Validation/RF-026/2026-12-21-udp.md)을 통과했다. 다음 단계는 RF-027의 실제 FMU 호스트와 RF-028의 Device Profile Runtime이다. 외부 실행부 측 모듈은 이후 Omniverse로 이식한다. 각 작업의 범위와 합격 기준은 개별 문서에서 관리한다.
+
+| 단계 | 작업 | 선행 RF | 주요 검증 |
+| --- | --- | --- | --- |
+| 1 | [RF-026](RF/RF-026-external-model-communication.md) 외부 동작 모델 UDP 통신 (완료) | 없음 | 양방향 기준 패킷, 세션·WD, 최신 전체 이미지 교환 |
+| 1 | [RF-027](RF/RF-027-fmu-runtime-emulator.md) FMU Runtime Emulator | [RF-026](RF/RF-026-external-model-communication.md) | 실제 FMU의 2 ms Step과 UDP 입출력 재현 |
+| 2 | [RF-028](RF/RF-028-device-profile-runtime.md) Device Profile Runtime | [RF-026](RF/RF-026-external-model-communication.md) | 단일 OD와 주기 단위 IPC, EtherCAT 비동기 응답 |
+| 2 | [RF-029](RF/RF-029-cia402-drive-common-adapter.md) CiA 402 Drive 공통 어댑터 | [RF-027](RF/RF-027-fmu-runtime-emulator.md), [RF-028](RF/RF-028-device-profile-runtime.md) | 가상축 PP와 모드별 동작, B7·B15 관측 |
+| 2 | [RF-030](RF/RF-030-remote-io-common-adapter.md) Modular Remote I/O 공통 어댑터 | [RF-027](RF/RF-027-fmu-runtime-emulator.md), [RF-028](RF/RF-028-device-profile-runtime.md) | CPX 채널 바인딩, 실린더·아날로그 지연, OP 이탈 |
+| 3 | [RF-031](RF/RF-031-simulation-time-manager.md) Simulation Time Manager | [RF-027](RF/RF-027-fmu-runtime-emulator.md), [RF-028](RF/RF-028-device-profile-runtime.md) | 모델 구성별 Benchmark, 공통 배율과 누적 Step 제어 |
+| 3 | [RF-032](RF/RF-032-external-model-fault-recovery.md) 외부 모델 장애 처리 및 복구 | [RF-029](RF/RF-029-cia402-drive-common-adapter.md), [RF-030](RF/RF-030-remote-io-common-adapter.md), [RF-031](RF/RF-031-simulation-time-manager.md) | 단절·과부하·장치 장애 구분과 재개 조건 |
+| 4 | [RF-033](RF/RF-033-m3-ethercat-integration.md) M3 EtherCAT 시스템 통합 검증 | [RF-026](RF/RF-026-external-model-communication.md)~[RF-032](RF/RF-032-external-model-fault-recovery.md) | Windows Master와 Edge-ubuntu 통합 및 Linux Master 재검증 |
+| 4 | [RF-034](RF/RF-034-omniverse-runtime-integration.md) Omniverse 실환경 연동 검증 | [RF-033](RF/RF-033-m3-ethercat-integration.md) | 실제 ovFMI·기구 모델 연동과 에뮬레이터 결과 대조 |
+
+1. **통신과 시험 환경 구축** — RF-026은 모의 송수신으로 먼저 검증한다. RF-027은 Edge-ubuntu의 별도 컨테이너에서 동작 모델을 실행한다.
+2. **DTC 구조 전환** — RF-028은 RF-026 이후 RF-027과 병행할 수 있다. 두 작업을 마치면 RF-029와 RF-030을 진행한다. Fault Reset 상승 에지 수정은 [TD-009](TD/TD-009-f-kr-fault-reset-rising-edge.md)에서 관리한다.
+3. **시간과 장애 관리** — RF-031은 RF-027·028 이후 어댑터 작업과 병행할 수 있다. 앞선 단일 축 시험에서는 시험 도구가 1배 기준의 누적 목표 Step을 제공한다. RF-032에서 프로파일별 복구와 공통 실행 장애를 함께 검증한다.
+4. **시스템 통합 검증** — RF-033의 에뮬레이터 시험과 RF-034의 실제 Omniverse 결과를 분리한다. 대상 환경을 확보하면 RF-034의 FMI 자료형·Wrapper 호환성 시험은 먼저 진행할 수 있다.
+
+#### M3 단계별 검증 목표
+
+| 이정표 | 확인할 결과 | 주관 RF |
+| --- | --- | --- |
+| M3.1 | DTC 통신 모듈과 FMU Runtime Emulator 간 세션 수립 및 첫 데이터 교환 | RF-026·027 |
+| M3.2 | Windows Motion Server에서 실제 EtherCAT을 거쳐 외부 FMU 가상축 한 대의 PP 수락·도달 확인 | RF-028·029 |
+| M3.3 | 다축과 Remote I/O가 같은 Step의 결과를 반영 | RF-029·030 |
+| M3.4 | Time Gearing, 장애 감지와 복구 검증 | RF-031·032 |
+| M3.5 | 에뮬레이터 기반 전체 시스템 검증 | RF-033 |
+| M3.6 | 실제 Omniverse 환경에서 통합 검증 | RF-034 |
+
+### DTC 프로세스 구성 — 설계 합의
+
+- **EtherCAT Slave(C++)**는 EtherCAT 통신과 PDO 매핑을 담당한다. 외부 모델의 계산 완료를 기다리지 않는다.
+- **Device Profile Runtime(Python)**은 장치별 단일 OD, 공통 어댑터, 파라미터 저장, 진단, Simulation Time Manager 및 Omniverse 통신을 담당한다. 기존 Functional Model Host의 FMU 실행 책임은 Omniverse로 이전한다.
+- 두 프로세스는 같은 컨테이너에서 IPC로 연결한다. 현행 축별 요청과 I/O 요청을 동일 주기의 전체 입력 이미지로 묶고, 같은 Step의 피드백 전체를 일관되게 반영해야 한다.
+
+[ADR-012](Design/ADR-012-external-model-interface.md)에 기동·운전·장애 복구의 공통 원칙을 반영했다. 내부 IPC 형식, 코드 배치, 클래스 구성과 계측·판정 수치는 해당 모듈을 구현할 때 구체화한다.
 
 ### CiA 402 Drive 공통 입출력 계약 — 설계 합의
 
@@ -10,7 +54,7 @@
 
 현행 F-KR CMMT의 입력명 3개를 변경한다. B7 판정 변경은 [TD-009](TD/TD-009-f-kr-fault-reset-rising-edge.md)로 별도 추적한다. M3 구현 시 직선축·회전축 FMU를 재빌드하고 변수명, 자료형, 물리 단위 및 OD 변환을 대조한다. F-KR CMMT의 비트 정의, 상태 전이, 명령 수락과 정지·재개 정책을 공통 규격으로 채택했다. 선택 기능별 지원 여부는 별도 확인이 필요하다.
 
-모델별로 **그대로 제공 / Wrapper에서 보완 / 미지원 / 미확인**을 기록한다. 공개 OD 목록과 공통 모델 신호를 1:1로 가정하지 않는다. 예를 들어 저장 명령은 Soft ESC가 처리하고 운동에 영향을 주는 파라미터의 적용은 모델과 확인한다. 다른 팀의 CMMT FMU는 실제 파일과 동작 시험을 받기 전까지 미확인으로 둔다.
+모델별로 **그대로 제공 / Wrapper에서 보완 / 미지원 / 미확인**을 기록한다. 공개 OD 목록과 공통 모델 신호를 1:1로 가정하지 않는다. 예를 들어 저장 명령은 DTC가 처리하고 운동에 영향을 주는 파라미터의 적용은 모델과 확인한다. 다른 팀의 CMMT FMU는 실제 파일과 동작 시험을 받기 전까지 미확인으로 둔다.
 
 ### Remote I/O 공통 입출력 — 설계 합의
 
@@ -18,54 +62,121 @@
 
 ### 짧은 신호의 관측 — 설계 합의
 
-[ADR-013](Design/ADR-013-drive-model-interface.md)에 따라 Soft ESC 공통 어댑터가 Master의 새 Fault Reset 상승 에지를 모델 입력으로 전달할 때 B7 ON·OFF를 각각 최소 100 ms 유지한다(초기값). Fault 해제까지 연장하거나 자동 재시도하지 않는다. Homing 중 유효 출력에서 실제로 관측한 B15 하강은 최소 3 EtherCAT 사이클 동안 OFF로 반환한다. 수신하지 못한 신호를 생성하지 않는다. Omniverse에 별도 FIFO나 실행 Scheduler를 요구하지 않는다.
+[ADR-013](Design/ADR-013-drive-model-interface.md)에 따라 DTC 공통 어댑터가 Master의 새 Fault Reset 상승 에지를 모델 입력으로 전달할 때 B7 ON·OFF를 각각 최소 100 ms 유지한다(초기값). Fault 해제까지 연장하거나 자동 재시도하지 않는다. Homing 중 유효 출력에서 실제로 관측한 B15 하강은 최소 3 EtherCAT 사이클 동안 OFF로 반환한다. 수신하지 못한 신호를 생성하지 않는다. Omniverse 실행부는 가속 또는 Step 일괄 처리 중에도 실제 필수 전이를 보존한다. B7·B15의 유지 시간만으로 관측을 보장할 수 없다. Omniverse에 별도 FIFO나 실행 Scheduler를 요구하지 않는다.
 
 ### 전체 가상장치의 주기 데이터 일괄 교환 — 설계 합의
 
-[ADR-012](Design/ADR-012-external-model-interface.md)에 따라 `ACTIVE`에서는 매 EtherCAT 주기에 현재 입력을 전달하고 최신 유효 출력을 반환한다. 주기 N의 명령 결과는 N+1부터 반영할 수 있다. 새 결과가 없으면 직전 출력을 유지하면서 장기 미수신을 감시한다. Soft ESC는 명령 큐와 이력 재생 없이 방향별로 하나의 Process Image를 관리한다. 모든 가상 Drive와 Remote I/O에 연결된 동작 모델을 인스턴스 단위로 묶어 동일 EtherCAT 주기의 입력과 동일 Simulation Step의 출력을 각각 일괄 교환한다. OD 변환과 채널 바인딩은 Soft ESC가 담당한다. Omniverse는 EtherCAT 구성 정보 없이 인스턴스별 표준 신호를 교환한다.
+[ADR-012](Design/ADR-012-external-model-interface.md)에 따라 `ACTIVE`에서는 매 EtherCAT 주기에 현재 입력을 전달하고 최신 유효 출력을 반환한다. 주기 N의 명령 결과는 N+1부터 반영할 수 있다. 새 결과가 없으면 직전 출력을 유지하면서 장기 미수신을 감시한다. DTC는 명령 큐와 이력 재생 없이 방향별로 하나의 Process Image를 관리한다. 모든 가상 Drive와 Remote I/O에 연결된 동작 모델을 인스턴스 단위로 묶어 동일 EtherCAT 주기의 입력과 동일 Simulation Step의 출력을 각각 일괄 교환한다. OD 변환과 채널 바인딩은 DTC가 담당한다. Omniverse는 EtherCAT 구성 정보 없이 인스턴스별 표준 신호를 교환한다.
 
 양쪽은 축과 I/O 동작 모델을 통틀어 고유한 이름을 사전에 맞춘다. 양방향 모두 매 주기 인스턴스별로 이름 길이, 가변 길이 ASCII 이름(1~64바이트), 인터페이스 종류, 데이터 길이와 표준 신호를 함께 보낸다. 세션 동안 각 방향의 인스턴스 순서를 고정하고 초기화 때 확보한 버퍼와 검증된 데이터 오프셋을 재사용한다.
 
-Soft ESC와 Omniverse의 통신 모듈은 세션 내 배치가 고정된 바이너리 데이터를 UDP Unicast로 비동기 송수신한다. 주기 데이터는 재전송하지 않는다. 다섯 메시지 모두 **26바이트 공통 헤더(방안 A)**를 사용한다. 버전, 메시지 종류, Session ID, Sequence Number, 인스턴스 수, 페이로드 길이에 이어 오프셋 24에 UInt16 `watchdog_counter`를 둔다. WD는 페이로드 길이에서 제외한다. Soft ESC가 생성한 Session ID를 양쪽이 공유하며 순번은 방향별로 독립 관리한다. Timestamp는 제외한다. 통신 WD와 방향별 순번을 구분한다.
+DTC와 Omniverse의 통신 모듈은 세션 내 배치가 고정된 바이너리 데이터를 UDP Unicast로 비동기 송수신한다. 주기 데이터는 재전송하지 않는다. 일곱 메시지 모두 **26바이트 공통 헤더(방안 A)**를 사용한다. 버전, 메시지 종류, Session ID, Sequence Number, 인스턴스 수, 페이로드 길이에 이어 오프셋 24에 UInt16 `watchdog_counter`를 둔다. WD는 페이로드 길이에서 제외한다. DTC가 생성한 Session ID를 양쪽이 공유하며 순번은 방향별로 독립 관리한다. Timestamp는 제외한다. 통신 WD와 방향별 순번을 구분한다.
 
 주기 데이터의 다중 바이트 수치는 Little Endian으로 전송한다. [ADR-012](Design/ADR-012-external-model-interface.md)의 `interface_type`은 CiA 402 Drive에 `0x0001`, Double Acting Cylinder에 `0x0101`, Analog Delay에 `0x0201`을 할당한다.
 
-**Time Gear 설정은 미결 사항이다.** 설정 주체, 전달 경로, 적용 확인 절차 및 모드별 배율 정책은 추후 검토한다.
+[RF-026](RF/RF-026-external-model-communication.md)의 공통 실행 정보는 입력 8바이트, 출력 28바이트다. 실행부는 완료 Step·실행 시간과 함께 `simulation_id`, `simulation_status`, `simulation_error_code`를 반환한다. 통신 세션과 모델 실행 환경의 수명, WD와 계산 성공 여부를 구분한다. 모델 구성 변경은 DTC 내부에서 판단한다. 성능 측정·운전 초기화·시뮬레이션 실행 개시에는 `SIMULATION_CONTROL_REQ`와 `SIMULATION_CONTROL_RES`를 사용한다. 같은 작업의 요청·응답과 재시도에는 하나의 `transaction_id`를 유지한다. 신규 기동 시 초기화 완료와 READY를 확인한 뒤 명시적으로 `START`를 요청한다. DTC는 해당 완료 응답과 RUNNING 피드백을 모두 확인한 뒤 Simulation Clock을 진행한다. 목표 Step 증가만으로 실행을 시작하지 않는다. 제어 메시지와 주기 이미지가 방향별로 공유하는 `sequence_number`로 실행 전후의 입력과 피드백을 구분한다.
+
+### DTC Time Gearing — 제어 방식 합의 · 구현 미착수
+
+**우선 범위는 가상 동작 모델의 진행 배율 `g = Δt_sim / Δt_wall` 제어다.** 기준 속도(1배), 감속(0 < g < 1), 가속(g > 1)에서 요청 배율과 실제로 진행한 모델 시간을 대조한다. [ADR-012](Design/ADR-012-external-model-interface.md)에 따라 M3에서 DTC가 Simulation Clock의 목표를 정하고 Omniverse가 FMU·Wrapper·연결된 물리 계산을 그 목표까지 실행한다. DTC는 EtherCAT 주기·DC, 통신 Watchdog·Timeout, 운전 지령의 물리량을 배율에 따라 변경하지 않는다.
+
+2026-12-21 기준 로컬 실행 경로에는 공통 배율 설정이 없다. [축 실행부](../src/functional_model/runtime/axis.py)는 PDO 처리 사이의 실제 경과 시간을 어댑터에 전달한다. [F-KR](../src/functional_model/cia402_drive/adapter/f_kr_cmmt.py)은 가변 간격을 사용하고 [Copley](../src/functional_model/cia402_drive/adapter/copley.py)는 경과 시간을 모아 고정 간격으로 계산한다. [Remote I/O](../src/functional_model/remote_io/runtime.py)는 8 ms 고정 스텝을 사용한다. [RF-022](RF/RF-022-f-kr-cmmt-fmu.md), [RF-013](RF/RF-013-virtual-io.md), [TD-002](TD/TD-002-io-fmu-time-drift.md)의 시간 처리와 회귀 근거를 참조한다.
+
+**배율과 실행 횟수는 DTC에서 결정한다.** Orchestrator가 Motion Server를 거쳐 가상장치 한 곳에 SDO로 요청한다. 같은 DTC의 가상축·가상 Remote I/O 전체에서 요청 배율·적용 배율·상태를 공유한다. DTC는 로컬에 저장한 측정 당시 구성과 현재 장치 구성을 비교해 최초 측정과 구성 변경 시에만 Benchmark를 자동 요청한다. 외부 FMU·실행 PC 교체 등에 대비해 동일 구성의 수동 재실행도 지원한다. 외부 실행부가 측정 결과를 반환하면 DTC는 최대 지원 배율을 결정하고 운전 초기화를 요청한다. 시험 실적은 운전 실적과 분리한다. 같은 구성으로 재접속·재기동·모델 재생성 시 기존의 유효한 상한을 재사용하고 모델 상태와 시간 기준점을 재확인한다. 상한 초과 요청은 SDO Abort로 거부하고 기존 설정을 유지한다. 운전 배율은 명시적 요청으로만 변경한다. 지속적인 성능 미달은 공통 Model Execution Fault로 처리하고 자동 복구하지 않는다.
+
+**Omniverse는 고정된 실행 환경이다.** M3의 가상축과 Remote I/O는 외부 Communication Step을 2 ms로 통일한다. DTC가 배율에 따라 누적 목표 Step을 계산하고 각 FMU가 내부 계산 주기를 관리한다. Omniverse는 USD 속성 매핑과 ovFMI 공개 API를 사용해 실행하고 완료 Step과 실행 시간을 반환한다. FMU 교체 시 Time Gearing 전용 신호를 요구하지 않는다. 세부 인터페이스와 검증 조건은 [ADR-012](Design/ADR-012-external-model-interface.md)를 따른다.
+
+**FMU 호환성 확인 사항** (2026-12-21, Linux 보유본). [FMI 3.0.2](https://fmi-standard.org/docs/3.0.2/)의 통신 Step, FMU 내부 적분 간격, 현행 어댑터 호출 간격을 구분한다. F-KR 직선·회전축, 실린더 및 아날로그 지연 FMU는 가변 통신 Step 지원을 선언한다. 실린더의 기본 실험값은 2 ms이며 현재 [I/O 어댑터](../src/functional_model/remote_io/adapter/fmi.py)는 8 ms를 사용한다. Copley는 가변 통신 Step 지원 선언이 없고 [현행 정의](../src/functional_model/cia402_drive/model_definitions/copley_drive_sim/__init__.py)는 기본 실험값과 같은 2 ms를 사용한다. M3에서는 각 FMU가 공통 2 ms Step으로 정상 실행되는지, 동작과 계산 정확도가 유지되는지 검증한다.
 
 ### 통신 세션 초기화 및 재연결 — 설계 합의
 
-[ADR-012](Design/ADR-012-external-model-interface.md)에 따라 Soft ESC가 `SESSION_REQ`를 보내고 Omniverse가 `SESSION_ESTABLISHED` 또는 `SESSION_REJECTED`로 응답한다. 최초 연결·재연결 모두 Omniverse가 `MODEL_OUTPUTS`를 먼저 주기 송신한다. Soft ESC는 `READY`에서 `MODEL_INPUTS` 송신을 보류하고 첫 유효 출력 전체와 장치 상태를 확인한 뒤 `ACTIVE`에서 입력 전송을 시작한다. Watchdog 만료 시 기존 세션을 무효화하고 새 Session ID로 자동 재연결한다. 통신 재연결과 FMU 재생성을 분리한다. 가상축은 사용자 조작으로 운전을 재개하며 Remote I/O는 통신 복구 후 최신 유효 출력을 즉시 적용한다.
+[ADR-012](Design/ADR-012-external-model-interface.md)에 따라 DTC가 `SESSION_REQ`를 보내고 Omniverse가 `SESSION_ESTABLISHED` 또는 `SESSION_REJECTED`로 응답한다. 최초 연결·재연결 모두 Omniverse가 `MODEL_OUTPUTS`를 먼저 주기 송신한다. DTC는 `READY`에서 `MODEL_INPUTS` 송신을 보류하고 첫 유효 출력 전체와 장치 상태를 확인한 뒤 `ACTIVE`에서 입력 전송을 시작한다. Watchdog 만료 시 기존 세션을 무효화하고 새 Session ID로 자동 재연결한다. 통신 재연결과 FMU 재생성을 분리한다. 가상축은 사용자 조작으로 운전을 재개하며 Remote I/O는 통신 복구 후 최신 유효 출력을 즉시 적용한다.
 
-Soft ESC가 요청한 인스턴스 전체에 대해 이름, 인터페이스 종류와 입력·출력 길이가 일치해야 한다. Omniverse에만 있는 추가 모델은 검증 및 주기 교환 대상에서 제외한다. 요청에는 인스턴스 설명, 성공 응답에는 공통 헤더만, 거부 응답에는 사유 코드와 관련 이름을 담는다.
+DTC가 요청한 인스턴스 전체에 대해 이름, 인터페이스 종류와 입력·출력 길이가 일치해야 한다. Omniverse에만 있는 추가 모델은 검증 및 주기 교환 대상에서 제외한다. 요청에는 인스턴스 설명, 성공 응답에는 공통 헤더만, 거부 응답에는 사유 코드와 관련 이름을 담는다.
 
 같은 ID와 구성의 요청에는 성공 응답만 재전송한다. 기존 세션을 유지하는 동안 같은 ID의 구성 변경은 거부하고 다른 ID에는 `SESSION_BUSY`를 반환한다. Omniverse는 종료된 ID를 10초간 보관해 해당 ID의 지연 요청을 폐기한다. 별도 세션 종료 메시지는 두지 않는다.
 
 ### 양방향 Watchdog과 장치별 복구 — 설계 합의
 
-새 세션의 WD 초기값은 0이다. 세션 메시지와 첫 유효 입력 전 출력은 0을 사용한다. Soft ESC는 첫 입력을 1로 시작해 매 주기 WD를 진행시킨다. Omniverse는 마지막 유효 입력 WD에 1을 더한 값을 반환한다. 65535 다음은 0으로 순환한다. 새 입력 이미지가 없으면 반환 WD도 유지한다. 양쪽은 상대 WD가 진행하지 않은 실제 경과 시간을 감시하며 만료 시 세션을 무효화하고 주기 송신을 중단한다. 모델의 명령 수락은 장치 피드백으로 확인한다. 정상 교환 중 감시 기준은 Time Gear와 무관하게 양쪽 모두 500 ms다. Soft ESC는 첫 입력 송신 시 반환 WD 감시를 시작한다. Omniverse는 첫 유효 입력 수신 시 입력 WD 감시를 시작한다.
+새 세션의 WD 초기값은 0이다. 세션 메시지와 첫 유효 입력 전 출력은 0을 사용한다. DTC는 첫 입력을 1로 시작해 매 주기 WD를 진행시킨다. Omniverse는 마지막 유효 입력 WD에 1을 더한 값을 반환한다. 65535 다음은 0으로 순환한다. 새 입력 이미지가 없으면 반환 WD도 유지한다. 양쪽은 상대 WD가 진행하지 않은 실제 경과 시간을 감시하며 만료 시 세션을 무효화하고 주기 송신을 중단한다. 모델의 명령 수락은 장치 피드백으로 확인한다. 정상 교환 중 감시 기준은 Time Gear와 무관하게 양쪽 모두 500 ms다. DTC는 첫 입력 송신 시 반환 WD 감시를 시작한다. Omniverse는 첫 유효 입력 수신 시 입력 WD 감시를 시작한다.
 
-모델 통신 장애 시 EtherCAT 응답을 유지하고 세션의 가상축에 Fault를 합성한다. 새 세션의 최초 유효 피드백을 확인한 뒤에도 가상축은 새 Fault Reset·Enable·새 명령을 기다린다. Remote I/O는 장애 중 DI·AI를 유지하고 DO·AO를 계속 수신한다. 복구 후에는 새 출력 변경이나 별도 Reset 없이 최신 유효 DO·AO를 적용한다. 상세 조건은 [ADR-012](Design/ADR-012-external-model-interface.md)를 따른다.
+모델 통신 장애 시 EtherCAT 응답을 유지하고 세션의 가상축에 Fault를 합성한다. 새 세션의 최초 유효 피드백을 확인한 뒤에도 가상축은 새 Fault Reset·Enable·새 명령을 기다린다. Remote I/O는 장애 중 DI·AI를 유지하고 DO·AO를 계속 수신한다. 복구 후에는 새 출력 변경이나 별도 Reset 없이 최신 유효 DO·AO를 적용한다. Omniverse 실행부는 기존 운전 취소와 자동 재개 차단을 보장한다. 개별 장치 Fault는 해당 장치에 한정한다. 공통 Step 완료 불가 또는 지속적인 성능 미달은 전체 Model Execution Fault로 처리하며 통신 복구만으로 해제하지 않는다. 상세 조건은 [ADR-012](Design/ADR-012-external-model-interface.md)를 따른다.
 
 ### 통신 Timeout과 재시도 — 설계 합의
 
-[ADR-012](Design/ADR-012-external-model-interface.md)의 초기 기본값은 세션 수립 요청 재시도·재연결 간격 1,000 ms, 양측 최초 데이터 대기 5,000 ms, 정상 통신 Watchdog 500 ms다. Omniverse는 `SESSION_ESTABLISHED` 최초 송신부터 첫 유효 입력을 기다리고 Soft ESC는 해당 응답 최초 수락부터 첫 유효 출력을 기다린다. 같은 세션의 재시도로 대기 시간을 연장하지 않는다. 최초 입력 대기 만료 시 Omniverse는 세션을 해제한다. Soft ESC는 응답 누락·Timeout·SESSION_BUSY를 횟수 제한 없이 재시도하며 구성 불일치는 수정 후 재기동한다.
+[ADR-012](Design/ADR-012-external-model-interface.md)의 초기 기본값은 세션 수립 요청 재시도·재연결 간격 1,000 ms, 양측 최초 데이터 대기 5,000 ms, 정상 통신 Watchdog 500 ms다. Omniverse는 `SESSION_ESTABLISHED` 최초 송신부터 첫 유효 입력을 기다리고 DTC는 해당 응답 최초 수락부터 첫 유효 출력을 기다린다. 같은 세션의 재시도로 대기 시간을 연장하지 않는다. 최초 입력 대기 만료 시 Omniverse는 세션을 해제한다. DTC는 응답 누락·Timeout·SESSION_BUSY를 횟수 제한 없이 재시도하며 구성 불일치는 수정 후 재기동한다.
+
+### M3 시험 환경과 호환성 검토 — 구현 전
+
+**Motion Server는 Windows에서 먼저 검증한 후 Linux로 이전한다.** DTC는 Linux에서 실행한다. 양쪽 시험에서 가상장치 구성과 FMU, 비교할 시나리오를 맞춘다. **M3 시험용 DTC와 FMU Runtime Emulator는 Edge-ubuntu에서 별도 Docker 컨테이너로 함께 실행한다.** Windows 개발 노트북에는 Motion Server와 제어 패널을 둔다. 기존 DT Demo와 시험용 EtherCAT 라인을 분리한다.
+
+```text
+Windows 개발 노트북                      Edge-ubuntu
+제어 패널 → Motion Server ── EtherCAT ── eno1 → DTC M3
+                                                ↕ 로컬 UDP
+                                         FMU Runtime Emulator
+                                         FMPy · Linux x86-64 FMU
+
+기존 DT Demo EtherCAT ───────────────── enp1s0 → 운영 Soft ESC v1.0
+```
+
+시험용 에뮬레이터는 Omniverse의 모델 통신 상대 역할을 맡는다. Device Profile Runtime은 동일한 M3 UDP 계약으로 세션, Watchdog, 입출력 이미지, 목표·완료 Step과 실행 시간을 교환한다. 공통 배율과 시간 제어는 DTC에 유지한다. 에뮬레이터는 FMPy로 기존 Linux용 FMU를 2 ms 간격으로 실행한다. 시험용 UDP는 호스트 내부에서 처리하며 추가 물리 NIC가 필요 없다. 두 컨테이너가 host 네트워크를 쓰는 경우 루프백에 시험 전용 UDP 포트를 바인딩하는 방안을 우선 검토한다.
+
+이 구성은 개발·회귀 시험용이다. 실제 Omniverse의 ovFMI 자료형 호환성, USD 매핑, PhysX 연동과 렌더링 부하를 포함한 최대 배율은 대상 환경에서 별도 검증한다. 에뮬레이터에서 측정한 Benchmark 상한은 Omniverse에 재사용하지 않는다. 실제 Omniverse 시험 호스트와 OS·버전은 후속 확정한다.
+
+| Edge-ubuntu 포트 | 용도 | 적용 범위 |
+| --- | --- | --- |
+| `enp1s0` | 기존 DT Demo EtherCAT | 운영 Soft ESC와 현재 설정 유지 |
+| `eno1` | M3 시험 전용 EtherCAT | 시험 컨테이너에서만 `KICKCAT_INTERFACE=eno1` 사용. 1차 시험은 Windows Motion Server의 전용 NIC와 직결 |
+| `enx00e04c5347b8` | 관리 LAN (`192.168.5.92/24`) | SSH와 Omniverse 통신 경로. EtherCAT 시험에서 제외 |
+
+시험 전에 Windows 전용 NIC와 `eno1`의 실제 배선을 확인한다. 양쪽 링크가 올라와 있어도 직결 여부는 따로 확인한다. 포트 분리 후에도 CPU와 메모리를 공유하므로 동시 시험 전후의 운영 통신 상태와 주기 지연을 비교한다.
+
+- **운영 환경 분리** — DT Demo를 유지하는 동안 시험용 Master와 Slave는 운영 EtherCAT 라인을 공유하지 않는다. 별도 이미지 태그, Compose 프로젝트, 컨테이너 이름, 설정·저장 경로, 모델 통신 대상과 UDP 포트를 구분한다. 기존 Compose는 host 네트워크를 사용하므로 이미지 분리만으로 물리 포트와 호스트 자원이 분리되지 않는다.
+- **ovFMI 사전 검증** — Linux 보유본의 `modelDescription.xml`과 바이너리를 대조했다. F-KR 두 축과 Copley에는 정수형 신호, 실린더에는 Boolean, 아날로그 지연에는 Int16이 있다. [ovFMI 0.3.3 Native Backend](https://github.com/NVIDIA-Omniverse/ovfmi/blob/main/docs/native-runtime-poc.md)의 FMI 3 스칼라 Float64 경로로는 이 신호들을 직접 전달할 수 없다. 대상 런타임과 Wrapper에서 자료형·부호·비트 보존을 먼저 입증한다. 공통 EtherCAT·UDP 계약은 유지한다.
+- **바이너리** — 현재 F-KR 직선·회전축, Copley 및 아날로그 지연 FMU는 Linux x86-64 바이너리만 포함한다. 실린더에는 Windows와 Linux x86-64 바이너리가 모두 있다. FMU는 Omniverse 실행 호스트의 OS와 맞춘다. Motion Server의 Windows → Linux 이전과 구분한다.
+- **리뷰 후 회귀 항목** — 단방향 단절 후 PP 자동 재개 차단, 여러 Step 안의 재Homing OFF→ON 관측, 개별 축 Fault와 공통 Step 실패의 구분, 동일 구성 재기동 시 측정 결과 재사용, 구성 변경 시 자동 재측정 및 동일 구성의 수동 재실행을 확인한다. DT Only / Sync별 허용 배율은 Orchestrator가 관리한다.
 
 ### 후속 검토와 검증 순서
 
-1. F-KR CMMT와 CopleyDriveSim의 변수·동작을 대조한다. 대상 FMU의 FMI 방식, 바이너리, Wrapper 배포 조건 및 ovFMI·Kit/Isaac Sim 호환성을 확인한다.
+Edge-ubuntu의 에뮬레이터로 단일 축부터 UDP·EtherCAT 통합, 장애 복구, Time Gearing을 검증한다. 아래 실제 Omniverse 관련 검증은 대상 환경에서 별도로 진행한다. 에뮬레이터 시험과 실제 Omniverse 시험의 결과를 구분해 기록한다.
+
+1. F-KR CMMT와 CopleyDriveSim의 변수·동작을 대조한다. 대상 FMU의 FMI 방식, 바이너리, Wrapper 배포 조건 및 ovFMI·Kit/Isaac Sim 호환성을 확인한다. 특히 [ovFMI 0.3.3 Native Backend](https://github.com/NVIDIA-Omniverse/ovfmi/blob/main/docs/native-runtime-poc.md)의 FMI 3 스칼라 Float64 제약과 F-KR의 UInt16, Int8, Int16 신호 경로를 대조한다.
 2. 단일 축에서 FMU와 PhysX가 위치·속도·외력 중 무엇을 계산하는지 정한다. 입력 적용, Step, 피드백 반환 순서와 Reset 동작을 확인한다.
 3. 세션 경합과 종료된 ID의 10초 보관·폐기 동작을 검증한다. 크기 초과 시 분할·재조립 규칙을 정한다. 새 외부 모델 설정 키가 기존 Remote I/O의 폐기 설정 검사에 걸리지 않도록 검증한다. 요청·재연결 간격, 최초 출력 대기와 Watchdog의 경계값, 거부 사유별 재시도 여부를 시험한다. 양쪽의 Little Endian 인코딩·디코딩, 인터페이스 코드, 공통 헤더의 오프셋, 블록 수와 길이, 양방향 독립 순번 처리를 검증한다. 이름 길이 경계, 중복, 인터페이스·길이 불일치, 세션 중 순서 변경 및 새 세션에서의 오프셋 재계산을 검증한다. 추가 모델 허용, 요청 모델 누락 시 전체 거부, 양쪽 기동 순서, 구성 거부, 요청·응답 유실과 중복, 첫 유효 피드백 전 입력 미송신, 최초 출력 유실 후 다음 유효 출력 수락, Watchdog 만료, 각 프로그램 재시작 및 이전 세션 데이터 거부를 검증한다. 기존 표시용 UDP/JSON과 M3 모델의 바이너리 주기 데이터를 구분한다.
 4. 실제 EtherCAT 경로에서 단일 가상축 PP의 수락·도달·Stop·Fault 및 재초기화를 먼저 확인한다. PV·Jog·가상 Homing도 각 모드의 지령과 피드백을 검증한다. 다음 주기 반영, 연속 응답 누락 시 출력 유지, 최신 상태로의 갱신, B7 유지 중 재요청, B7 해제 후 준비 전이와 재Homing B15 관측을 검증한다. 모델 지연·단절 중 WKC 유지, 축 Fault 및 B10·B12 해제, 장애 중 Reset 거부, 복구 후 축 자동 재개 방지를 확인한다. DI·AI 유지, DO·AO 변경·미변경 양쪽의 즉시 적용, CPX 기본 진단 유지와 늦은 패킷 폐기도 검증한다.
-5. Time Gear 설정 방안이 정해지면 모드별 배율 적용과 계산 지연을 검증한다. 공정 대기·Timeout의 시계는 상위 애플리케이션에서 별도 결정한다.
-6. Remote I/O의 신호 형식과 기존 채널 바인딩, station별 OP 이탈·복귀를 검증하고 기존 8 ms 모델 계산 주기의 이전 방식을 정한다. 다축·Remote I/O 혼합 구성에서 같은 시점의 데이터 적용, 분할 패킷 누락 시 전체 이미지 유지, 최신 이미지로의 일괄 갱신과 모델별 장애 격리를 검증한다.
+5. 가상축에서 Time Gear를 쓰고 가상 CPX에서 읽는 경우와 반대 방향에서 공통 요청·적용 상태가 일치하는지 검증한다. 실제 장치에 전용 SDO를 쓰지 않고 감속·기준·가속에서 고정 Step 유지, 잔여 시간 이월과 중복·누락 목표 처리를 검증한다. Benchmark 후 첫 상태를 동일 설정의 신규 기동과 비교한다. 상한 초과 시 SDO 거부와 기존 설정 유지, 누적 완료 Step·실행 시간의 구간 차이, 일시 지연과 지속 과부하의 구분, Fault 후 자동 재개 방지, EtherCAT·WD 시간 독립성을 확인한다. 공정 대기·Timeout의 시계는 상위 애플리케이션에서 별도 결정한다.
+6. Remote I/O의 신호 형식과 기존 채널 바인딩, station별 OP 이탈·복귀를 검증하고 기존 로컬 호출 간격 8 ms에서 M3의 2 ms Step으로 변경할 때 실린더 센서 전환과 아날로그 지연 시간을 시뮬레이션 시간 기준으로 비교한다. 다축·Remote I/O 혼합 구성에서 같은 시점의 데이터 적용, 분할 패킷 누락 시 전체 이미지 유지, 최신 이미지로의 일괄 갱신과 장치 Fault의 개별 처리 및 공통 Step 실패 시 전체 출력의 일관성을 검증한다.
 
-근거는 [DT Demo 구현 계획](https://github.com/IlgonKo/DT-demo/blob/main/docs/planning/orchestrator-implementation-plan.md) v0.23 §9, [시스템 사양](https://github.com/IlgonKo/DT-demo/blob/main/docs/specifications/DT_Demo_System_Specification.md) §4·§16 및 2026-12-18 Soft ESC 설계 합의다. 위 순서는 Soft ESC 측 검토안이다.
+근거는 [DT Demo 구현 계획](https://github.com/IlgonKo/DT-demo/blob/main/docs/planning/orchestrator-implementation-plan.md) v0.23 §9, [시스템 사양](https://github.com/IlgonKo/DT-demo/blob/main/docs/specifications/DT_Demo_System_Specification.md) §4·§16 및 2026-12-18 Soft ESC 설계 합의다. 위 목록은 검증 항목을 주제별로 묶은 것이다. 선행 관계는 상단 M3 구현 계획을 따른다.
+
+## 후속 논의 — Simulation Time Manager (가칭)
+
+**독립 모듈 확장은 검토 보류 / 2026-12-21 인계.** 이번 [RF-031](RF/RF-031-simulation-time-manager.md)은 Device Profile Runtime 내부의 M3 Time Gearing에 한정한다. 독립 모듈의 설계·구현, 별도 저장소 개설과 아래 확장 기능은 이번 작업 범위에 포함하지 않는다. M3에서 확인한 실행 제약과 계측 결과를 토대로 분리 여부를 검토한다.
+
+### 목적과 시간 영역
+
+FMU, Omniverse, 가상 센서 등 여러 Digital Twin 구성 요소에서 공통 시간 관리 기능을 재사용하는 방안을 검토한다. 장시간 공정의 특정 구간 재실행, 장애 직전 상태 복원, 동일한 초기 상태에서 여러 Recipe와 산업용 AI 제어 전략을 비교하는 실험을 지원하는 것이 장기 목표다.
+
+- **Control Time**은 실제 컨트롤러와 EtherCAT 통신 주기, Distributed Clock(DC), Watchdog 및 통신 Timeout에 사용하는 시간 영역이다. 시뮬레이션 배율·정지·복원으로 이 영역을 조작하지 않는다.
+- **Simulation Time**은 동작 모델과 연결된 가상 구성 요소가 공유할 시간 영역이다. 실시간 컨트롤러와 공정 대기가 남아 있으면 모델을 가속해도 전체 Recipe의 실행 시간은 같은 비율로 줄지 않을 수 있다.
+
+### 검토 순서 초안
+
+| 단계 | 논의할 기능과 경계 |
+| --- | --- |
+| 1 | DTC에서 검증한 Time Gearing의 분리 가능성, M3에서 DTC가 관리하는 Simulation Clock 목표를 다른 구성 요소에도 제공할 때의 경계와 인터페이스를 검토한다. 초기 후보는 독립 라이브러리다. 프로세스·저장소 분리 시점은 미정이다. |
+| 2 | Pause / Resume, 지정 간격의 Single Stepping, 모델 상태를 보존하고 시간 기준점을 바꾸는 Time Rebasing을 검토한다. ‘기준시간 이전’의 정확한 의미는 별도로 확인한다. |
+| 3 | Checkpoint / Restore와 특정 시뮬레이션 시점으로 이동하는 Time Jumping을 검토한다. 단순 기준점 변경과 구분하고 이동할 시점의 상태를 일관되게 확보하는 방법을 정한다. |
+| 4 | 복수 FMU·Omniverse·가상 센서의 동기화와 시나리오 분기를 검토한다. 예를 들어 동일한 Checkpoint A를 매번 복원한 뒤 Recipe A/B/C를 각각 실행해 결과를 비교한다. |
+
+재논의 시 [FMI 3.0.2 사양](https://fmi-standard.org/docs/3.0.2/)과 대상 FMU별 상태 저장·복원 지원 여부를 확인한다. DTC, 프로파일 어댑터, FMU, 가상 I/O, Sequencer와 Controller의 상태를 어디까지 함께 복원할지 정한다. 실장비가 연결된 환경의 시간 조작 제한, 가속 시 연산 성능과 통신 주기의 관계, 기존 DT Demo 일정과 연동 방식에 미치는 영향도 검토한다.
 
 ## v1.0 구현 현황 — 2026-12-18
 
 Soft ESC는 FMU/기타 동작 모델을 EtherCAT 장치 프로파일에 연결하는 독립 패키지다. CiA402 Drive와 EtherCAT Modular Device Profile 기반 Remote I/O를 제품 범위로 한다. [ADR-001](Design/ADR-001-system-architecture.md), [ADR-009](Design/ADR-009-product-scope-and-boundaries.md)을 따른다.
 
-제품 RF 22개 중 **완료 16 / 진행 중 0 / 보류 6 / 예정 0**이다. RF-006~009는 외부 구상 참고 이력 4개이며 제품 미완료 목록에 포함하지 않는다. 개별 판정과 근거는 [RF 목록](RF/README.md)을 우선한다.
+2026-12-18 당시 제품 RF 22개 중 **완료 16 / 진행 중 0 / 보류 6 / 예정 0**이다. RF-006~009는 외부 구상 참고 이력 4개이며 제품 미완료 목록에 포함하지 않는다. 개별 판정과 근거는 [RF 목록](RF/README.md)을 우선한다.
 
 | 영역 | 현재 근거와 범위 |
 | --- | --- |

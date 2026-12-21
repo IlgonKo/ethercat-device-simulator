@@ -7,13 +7,14 @@
 
 ## 결정과 배경
 
-Soft ESC의 CiA 402 Drive 공통 어댑터와 Omniverse에서 실행하는 동작 모델 사이에 축당 **입력 17개와 출력 4개**를 정의한다. 방향은 동작 모델 기준이다. F-KR CMMT 직선축·회전축에 같은 변수명과 자료형을 적용한다. 이 계약은 Soft ESC 프로젝트의 모델 호환 기준이며, 표의 OD는 현행 CMMT 장치와 연결할 때의 대응 관계다.
+DTC의 Device Profile Runtime에 있는 CiA 402 Drive 공통 어댑터와 Omniverse에서 실행하는 동작 모델 사이에 축당 **입력 17개와 출력 4개**를 정의한다. 방향은 동작 모델 기준이다. F-KR CMMT 직선축·회전축에 같은 변수명과 자료형을 적용한다. 이 계약은 DTC 프로젝트의 모델 호환 기준이며, 표의 OD는 현행 CMMT 장치와 연결할 때의 대응 관계다.
 
 **Controlword와 Statusword는 각각 하나의 UInt16으로 전달한다(방안 A).** 드라이브 상태 전이, 명령 수락, 궤적 계산과 도달 판정을 동작 모델에서 함께 처리하기 위해서다. Enable, Fault, Moving 등의 비트를 별도 입출력 변수로 중복 정의하지 않는다.
 
-- Soft ESC는 장치별 단일 OD를 관리한다. 공통 어댑터가 OD 값을 모델 단위로 변환하고 `control_word`를 전달한다. 유효한 `status_word`와 나머지 피드백은 같은 축의 OD에 반영한다.
+- DTC는 장치별 단일 OD를 관리한다. 공통 어댑터가 OD 값을 모델 단위로 변환하고 `control_word`를 전달한다. 유효한 `status_word`와 나머지 피드백은 같은 축의 OD에 반영한다.
+- 통신 장애 시 Omniverse 실행부가 FMU 또는 Wrapper를 통해 진행 중인 운전을 취소한다. DTC가 합성한 축 Fault만으로 모델을 정지시켰다고 판단하지 않는다. 복구 후 새 Reset·준비 전이·명시적 Enable·새 운전 명령 전까지 이전 궤적이나 남아 있는 입력으로 재개하지 않는다.
 - 동작 모델이 적용 모드에 따라 Controlword를 해석하고 Statusword를 구성한다. 제조사별 변수·단위·비트 의미 차이와 부족한 동작은 모델 측 Wrapper가 보완한다. Wrapper와 FMU는 같은 시뮬레이션 시간을 사용한다.
-- 모델 교체 시 Wrapper를 포함한 최종 동작을 기준으로 판단한다. Soft ESC의 EtherCAT 인터페이스, PDO 매핑 및 파라미터 저장 책임은 유지한다.
+- 모델 교체 시 Wrapper를 포함한 최종 동작을 기준으로 판단한다. DTC의 EtherCAT 인터페이스, PDO 매핑 및 파라미터 저장 책임은 유지한다.
 
 ## 필수 운전 모드
 
@@ -127,9 +128,11 @@ F-KR의 상태 명령 판정 순서는 다음과 같다. 각 마스크는 상태
 
 기준 구현과 회귀 근거는 [드라이브 코어 시험](../../tests/native/test_f_kr_drive.cpp), [FMU 동작 비교](../../tests/integration/test_f_kr_fmu.py), [Jog 속도 시험](../../tests/integration/test_jog_speed.py), [TD-003 Fault 유지](../TD/TD-003-f-kr-fault-reset-latch.md)에 있다.
 
-## Soft ESC 공통 어댑터의 짧은 신호 처리
+## 필수 전이 관측과 공통 어댑터의 짧은 신호 처리
 
-기본값은 축별 최신 Process Image다. Soft ESC의 CiA 402 공통 어댑터는 아래 두 비트만 전달 시간을 늘린다. UDP 통신 모듈은 CiA 402를 해석하지 않는다. Omniverse에 명령 FIFO나 별도 실행 Scheduler를 요구하지 않는다. 드라이브의 상태 전이와 명령 수락은 동작 모델이 결정한다.
+**정상 실행 중에는 Time Gear와 Step 일괄 처리 횟수에 관계없이 모델이 CW B7의 새 상승과 해제를, Master가 재Homing 중 SW B15의 실제 OFF와 이후 ON을 관측할 수 있어야 한다.** DTC의 시간 연장만으로는 Step 도중 사라진 전이를 복구할 수 없다. Omniverse 실행부는 입력 적용과 출력 게시 사이의 필수 전이를 보존한다. 불확실한 전이를 성공으로 합성하지 않는다. 구체적인 보존 방식은 두 실행부의 연동 구현에서 정한다.
+
+기본값은 축별 최신 Process Image다. DTC의 CiA 402 공통 어댑터는 아래 두 비트만 전달 시간을 늘린다. UDP 통신 모듈은 CiA 402를 해석하지 않는다. Omniverse에 명령 FIFO나 별도 실행 Scheduler를 요구하지 않는다. 드라이브의 상태 전이와 명령 수락은 동작 모델이 결정한다.
 
 ### Fault Reset — Master에서 동작 모델로 전달하는 CW B7
 
@@ -144,7 +147,7 @@ F-KR의 상태 명령 판정 순서는 다음과 같다. 각 마스크는 상태
 
 - Homing 중 현재 세션의 유효한 축 피드백에서 B15의 `1 → 0`을 실제로 관측하면 최초 OFF 반환을 포함해 **최소 3 EtherCAT 사이클** 동안 B15를 0으로 제공한다. 8 ms 주기에서는 24 ms다.
 - 유지 중에는 다른 비트와 피드백을 최신값으로 갱신한다. 유지 종료 후 최신 유효 B15를 반영한다. 여전히 0이면 그대로 둔다. 장치의 단일 Statusword OD를 통해 PDO와 SDO가 같은 값을 보도록 한다.
-- 처음부터 B15가 0인 경우 별도의 하강 전이를 만들지 않는다. 모델 출력에서 OFF를 관측하지 못했다면 Soft ESC가 시작 지령이나 시간만으로 OFF 또는 완료를 합성하지 않는다. 세션 장애 시 기존 유지 상태를 폐기하고 [ADR-012](ADR-012-external-model-interface.md)의 장애 정책을 적용한다.
+- 처음부터 B15가 0인 경우 별도의 하강 전이를 만들지 않는다. 모델 출력에서 OFF를 관측하지 못했다면 DTC가 시작 지령이나 시간만으로 OFF 또는 완료를 합성하지 않는다. 세션 장애 시 기존 유지 상태를 폐기하고 [ADR-012](ADR-012-external-model-interface.md)의 장애 정책을 적용한다.
 
 ### 검증 근거와 한계
 
@@ -155,13 +158,17 @@ F-KR의 상태 명령 판정 순서는 다음과 같다. 각 마스크는 상태
 | PP | Master는 B12 Ack의 0 → 1 → 0을 확인한다. 어댑터가 Ack를 합성하지 않는다. |
 | PV·Jog·Remote I/O | 유지되는 최신 지령을 사용한다. 중간 속도값, 순간 Jog 및 I/O 펄스의 전부를 보장하지 않는다. CSP의 중간 위치 전달은 이번 결정에서 제외한다. |
 
-유지 시간은 관측 기회를 늘린다. Watchdog 정상이나 UDP 수신만으로 모델 계산 반영을 보장할 수 없다. 실제 연동에서 축별 B7 유지·재요청·단절, B15 OFF가 한 번만 도착하는 경우와 전혀 도착하지 않는 경우, 재Homing 및 Time Gear에 따른 변화를 검증한다. 모델 측 B7 상승 에지 처리는 [TD-009](../TD/TD-009-f-kr-fault-reset-rising-edge.md)에서 별도로 검증한다.
+2026-12-21 F-KR 코어 단독 시험에서 재Homing을 2 ms씩 50회 실행했을 때 중간 49회는 B15가 0이었고 시작과 종료 SW는 모두 `0x8427`이었다. 최종 출력만 보내면 3주기 유지 처리를 시작할 수 없다. 별도 PP 시험에서는 계산을 중단한 뒤 같은 입력으로 10 Step을 더 실행하자 새 지령 없이 위치가 1.012 mm에서 2.112 mm로 진행했다. 두 결과는 현행 코어의 한계를 확인한 사례다. M3 통신 또는 Omniverse 통합 시험 결과로 간주하지 않는다.
+
+유지 시간은 관측 기회를 늘린다. Watchdog 정상이나 UDP 수신만으로 모델 계산 반영을 보장할 수 없다. 실제 연동에서 축별 B7 유지·재요청·단절, B15가 한 번만 도착하는 경우와 한 묶음 안에서 OFF→ON이 끝나는 경우를 검증한다. 지원 배율에서 실제 OFF를 전달해 재Homing을 완료하고, OFF가 끝내 확인되지 않은 경우 완료를 합성하지 않는지 확인한다. 모델 측 B7 상승 에지 처리는 [TD-009](../TD/TD-009-f-kr-fault-reset-rising-edge.md)에서 별도로 검증한다.
 
 ## 적용 범위와 영향
+
+M3의 공통 어댑터와 짧은 전이 전달은 [RF-029](../RF/RF-029-cia402-drive-common-adapter.md), F-KR FMU의 B7 상승 에지 처리는 [TD-009](../TD/TD-009-f-kr-fault-reset-rising-edge.md)에서 관리한다. [RF-032](../RF/RF-032-external-model-fault-recovery.md)에서 장애 복구를, [RF-033](../RF/RF-033-m3-ethercat-integration.md)과 [RF-034](../RF/RF-034-omniverse-runtime-integration.md)에서 실행 환경별 동작을 검증한다.
 
 - [F-KR CMMT의 기존 구현](../../model_sources/motor_controller/f_kr_cmmt/README.md)에서 `quick_stop_option` → `quick_stop_mode`, `position_min` → `software_position_limit_min`, `position_max` → `software_position_limit_max`로 변경한다. 이름만 변경하며 기존 자료형과 OD 의미는 유지한다. 소프트웨어 위치 한계와 기구 한계를 구분한다.
 - M3 구현 시 직선축·회전축 FMU를 모두 재빌드하고 공통 어댑터의 바인딩을 함께 검증한다. 현행 v1.0 FMU에는 기존 변수명이 남아 있다.
 - 토크 지령과 실제 토크·가속도·전류·추종 오차·오류 코드·모터 온도는 선택 확장 대상이다. 기구 한계, 외력 및 부하 토크 등 물리 연동은 별도 범위다.
-- DT Only / Sync, Time Gear, Step 크기, EtherCAT 주기, 통신 감시 정보는 위 변수에 포함하지 않는다. 실행과 시간 관리, 전체 가상장치의 비동기 일괄 교환은 [ADR-012](ADR-012-external-model-interface.md)를 따른다. 최초 연결과 재연결에서 Omniverse가 현재 출력을 먼저 보낸다. Soft ESC는 첫 유효 출력 확인 후 `ACTIVE`부터 축당 입력 17개를 매 EtherCAT 주기에 다른 축 및 Remote I/O와 함께 전달한다. 축당 출력 4개는 같은 Simulation Step의 전체 출력 이미지가 유효할 때 함께 갱신한다. Time Gear 설정 경로는 미정이다.
+- DT Only / Sync, Time Gear, Step 크기, EtherCAT 주기, 통신 감시 정보는 위 변수에 포함하지 않는다. 실행과 시간 관리, 전체 가상장치의 비동기 일괄 교환은 [ADR-012](ADR-012-external-model-interface.md)를 따른다. 최초 연결과 재연결에서 Omniverse가 현재 출력을 먼저 보낸다. DTC는 첫 유효 출력 확인 후 `ACTIVE`부터 축당 입력 17개를 매 EtherCAT 주기에 다른 축 및 Remote I/O와 함께 전달한다. 축당 출력 4개는 같은 Simulation Step의 전체 출력 이미지가 유효할 때 함께 갱신한다. DTC가 수락한 공통 배율에 따라 Omniverse에 누적 목표 Step을 전달한다. 목표·완료 Step과 실행 시간은 통신 양단에서 처리하며 FMU 입력·출력에는 추가하지 않는다.
 
 관련 동작의 기존 근거는 [RF-015](../RF/RF-015-axis-model-semantics.md), [RF-022](../RF/RF-022-f-kr-cmmt-fmu.md), [TD-006](../TD/TD-006-jog-speed-od.md)에 있다.

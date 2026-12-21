@@ -7,6 +7,8 @@
 - 참조: Motion Server `docs/diagnostic/diagnostic_model.md`, `motion_server/diagnostic/{models,manager,runtime}.py`, `motion_server/app/recovery.py`
 
 
+> **2026-12-21 · [M3 장애 처리](ADR-012-external-model-interface.md)** 외부 실행 경로에서 정상적으로 계산된 개별 장치 Fault는 해당 장치에 한정한다. 공통 Step 완료 불가와 지속적인 성능 미달은 같은 Simulation Clock을 쓰는 전체 가상장치의 Model Execution Fault다. Watchdog과 원인을 구분하고 통신 재연결이나 개별 축 Reset으로 공통 장애를 해제하지 않는다. Omniverse 실행부가 단절 시 기존 축 운전을 취소하고 자동 재개를 막는다. 아래 로컬 Host 검증은 v1.0 기준이다.
+
 ## 2026-11-25 Modular Remote I/O의 장애 처리 확장
 
 기존 RF-018 축 Fault Reset·모델 장애 격리·수동 Docker 복구는 유지한다. RF-013의 IO는 CiA402 Statusword/Fault Reset을 그대로 적용하지 않는다. DO 유지/해제, DI 유효성, Loader 정지·센서 표현 및 복구 정책은 IO 하드웨어·동작 모델 계약과 함께 결정하고 시험한다. 현재 Motion Server 연결 상실이 자동 DO 해제를 보장한다고 가정하지 않는다.

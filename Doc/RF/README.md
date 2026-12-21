@@ -1,5 +1,13 @@
 # RF 항목 목록
 
+## M3 작업 등록 — 2026-12-21
+
+M3부터 제품명은 **Device Twin Coupler(DTC)**다. Soft ESC v1.0의 기존 RF 번호와 릴리즈 이력은 보존한다.
+
+[RF-026](RF-026-external-model-communication.md)~[RF-034](RF-034-omniverse-runtime-integration.md) 9건 중 RF-026 통신 검증은 **완료**, RF-027~034는 예정 상태다. [M3 구현 계획](../project-plan.md)에서 선행 작업과 검증 순서를 확인한다. 설계 기준은 [ADR-012](../Design/ADR-012-external-model-interface.md)와 [ADR-013](../Design/ADR-013-drive-model-interface.md)이다.
+
+총 35건 중 제품 범위는 **31건(완료 17 / 진행 중 0 / 보류 6 / 예정 8)**이며 외부 구상 이력은 4건이다. M3는 별도 개발 브랜치에서 계획하며 v1.0 유지보수 방침과 기존 보류 항목은 유지한다.
+
 ## v1.0 유지보수 방침 — 2026-11-26
 
 현재 구현을 **Soft ESC v1.0.0**으로 릴리즈한다. **DT Demo 완료 전 신규 RF 구현은 진행하지 않는다.** 버그와 기구현 기능의 미비점은 TD로만 보완한다. RF-021은 Demo 이후, RF-019/020은 v1.0/Demo 범위 밖이며 장기 구상만 보존한다. RF-012 배포 검증은 Demo 장비 설정 시 함께 진행한다. [릴리즈 기록](../Releases/v1.0.0.md), [ADR-011](../Design/ADR-011-v1-maintenance-policy.md).
@@ -14,7 +22,7 @@
 
 ## 2026-12-11 장기 과제 등록
 
-[RF-025](RF-025-remove-dedicated-nic-requirement.md): **Soft ESC구현에 전용 NIC필요 제약 조건 제거**를 장기 과제로 등록했다. 실제·가상 장비의 동일 EtherCAT 버스 구성을 유지하는 것이 목표이며, 구체적인 구현 방식은 추후 결정한다. **보류 / 구현 미착수**. 현재 총 26개 요구 항목 중 제품 범위 22개(완료 16 / 보류 6), 외부 구상 이력 4개다.
+[RF-025](RF-025-remove-dedicated-nic-requirement.md): **Soft ESC구현에 전용 NIC필요 제약 조건 제거**를 장기 과제로 등록했다. 실제·가상 장비의 동일 EtherCAT 버스 구성을 유지하는 것이 목표이며, 구체적인 구현 방식은 추후 결정한다. **보류 / 구현 미착수**. 2026-12-11 당시 총 26개 요구 항목 중 제품 범위 22개(완료 16 / 보류 6), 외부 구상 이력 4개다.
 
 ## 현재 상태 요약
 
@@ -46,6 +54,15 @@
 | [RF-023](RF-023-runtime-logging.md) | System / Device / Debug 로그 통합·출력 제어 | **완료** |
 | [RF-024](RF-024-axis-velocity-resolution.md) | 직선 가상축 속도 지령·피드백 0.01 mm/s 분해능 지원 | **보류** |
 | [RF-025](RF-025-remove-dedicated-nic-requirement.md) | Soft ESC구현에 전용 NIC필요 제약 조건 제거 | **보류** |
+| [RF-026](RF-026-external-model-communication.md) | M3 · 외부 동작 모델 UDP 통신 | **완료** |
+| [RF-027](RF-027-fmu-runtime-emulator.md) | M3 · FMU Runtime Emulator | **예정** |
+| [RF-028](RF-028-device-profile-runtime.md) | M3 · Device Profile Runtime | **예정** |
+| [RF-029](RF-029-cia402-drive-common-adapter.md) | M3 · CiA 402 Drive 공통 어댑터 | **예정** |
+| [RF-030](RF-030-remote-io-common-adapter.md) | M3 · Modular Remote I/O 공통 어댑터 | **예정** |
+| [RF-031](RF-031-simulation-time-manager.md) | M3 · Simulation Time Manager | **예정** |
+| [RF-032](RF-032-external-model-fault-recovery.md) | M3 · 외부 모델 장애 처리 및 복구 | **예정** |
+| [RF-033](RF-033-m3-ethercat-integration.md) | M3 · M3 EtherCAT 시스템 통합 검증 | **예정** |
+| [RF-034](RF-034-omniverse-runtime-integration.md) | M3 · Omniverse 실환경 연동 검증 | **예정** |
 
 ## 외부 연동 구상 — Soft ESC 범위 외 참고 이력
 

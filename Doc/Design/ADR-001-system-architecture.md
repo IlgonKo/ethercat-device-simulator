@@ -5,7 +5,7 @@
 - 구현 상태: v1.0에서 Drive와 Modular Remote I/O를 지원한다. M3 외부 모델 연결은 설계 단계다.
 - 구현 현황·계획: [프로젝트 계획](../project-plan.md), [RF 목록](../RF/README.md)
 
-> **2026-12-18 · [ADR-012](ADR-012-external-model-interface.md)** 가상 장치의 논리 구성은 유지한다. M3에서는 장치 프로파일과 공통 어댑터를 Soft ESC에, 동작 모델을 Omniverse에 배치한다. 아래 실행 구조는 v1.0 기준이다.
+> **2026-12-21 · [ADR-012](ADR-012-external-model-interface.md)** M3 제품명은 Device Twin Coupler(DTC)다. Soft ESC v1.0의 두 프로세스 구조를 유지한다. EtherCAT Slave(C++)가 버스를 처리하고 Device Profile Runtime(Python)이 장치 프로파일·공통 어댑터·시간 관리와 모델 통신을 담당한다. 동작 모델은 Omniverse에서 실행한다. 아래 실행 구조는 v1.0 기준이다.
 
 ## 제품 정의
 

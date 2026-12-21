@@ -16,7 +16,10 @@ functional-model = "functional_model.runtime.service:main"
 
 [tool.setuptools]
 package-dir = {"" = "src", "device_descriptions" = "device_descriptions"}
-packages = ["functional_model", "functional_model.cia402_drive", "functional_model.cia402_drive.profile", "functional_model.cia402_drive.adapter", "functional_model.cia402_drive.behaviour_model", "functional_model.cia402_drive.behaviour_model.f_kr_cmmt", "functional_model.runtime", "functional_model.runtime.fmi", "functional_model.cia402_drive.model_definitions", "functional_model.cia402_drive.model_definitions.copley_drive_sim", "functional_model.ipc", "functional_model.storage", "functional_model.diagnostics", "device_descriptions", "device_descriptions.cmmt_as"]
+packages = [
+    "device_profile_runtime", "device_profile_runtime.communication",
+    "fmu_runtime_emulator", "fmu_runtime_emulator.communication",
+    "functional_model", "functional_model.cia402_drive", "functional_model.cia402_drive.profile", "functional_model.cia402_drive.adapter", "functional_model.cia402_drive.behaviour_model", "functional_model.cia402_drive.behaviour_model.f_kr_cmmt", "functional_model.runtime", "functional_model.runtime.fmi", "functional_model.cia402_drive.model_definitions", "functional_model.cia402_drive.model_definitions.copley_drive_sim", "functional_model.ipc", "functional_model.storage", "functional_model.diagnostics", "device_descriptions", "device_descriptions.cmmt_as"]
 
 [tool.setuptools.package-data]
 "functional_model.cia402_drive.profile" = ["*.json"]

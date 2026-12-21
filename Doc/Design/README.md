@@ -1,6 +1,6 @@
 # 아키텍처 결정 기록 (ADR)
 
-Soft ESC의 제품·구조·인터페이스·운영 경계에 대한 결정과 근거를 기록한다. ADR은 Architecture Decision Record의 약자다. 기존 Digital Twin 유래 접두어를 ADR로 통일하고 `Doc/Design` 위치는 유지한다. DT Demo라는 사용 사례 명칭과 분석 자료 이름은 변경하지 않는다.
+Device Twin Coupler(DTC, M3)와 Soft ESC(v1.0)의 제품·구조·인터페이스·운영 경계에 대한 결정과 근거를 기록한다. ADR은 Architecture Decision Record의 약자다. 기존 Digital Twin 유래 접두어를 ADR로 통일하고 `Doc/Design` 위치는 유지한다. DT Demo라는 사용 사례 명칭과 분석 자료 이름은 변경하지 않는다.
 
 ## 문서별 역할
 
@@ -32,7 +32,7 @@ Soft ESC의 제품·구조·인터페이스·운영 경계에 대한 결정과 �
 | [ADR-012](ADR-012-external-model-interface.md) | 외부 동작 모델 실행과 프로파일별 공통 어댑터 | 채택 · M3 목표 구조 |
 | [ADR-013](ADR-013-drive-model-interface.md) | CiA 402 Drive 동작 모델의 공통 입출력과 제어·상태 워드 | 채택 · M3 모델 계약 |
 
-M3의 모델 실행 위치·어댑터 구성·외부 모델 연결은 [ADR-012](ADR-012-external-model-interface.md)를 우선한다. v1.0의 로컬 실행 구성과 검증 근거는 기존 문서를 따른다.
+M3의 EtherCAT Slave와 Device Profile Runtime 간 역할 분담, 어댑터 구성 및 Omniverse 연결은 [ADR-012](ADR-012-external-model-interface.md)를 우선한다. v1.0의 로컬 실행 구성과 검증 근거는 기존 문서를 따른다.
 
 ## 작성·변경 원칙
 

@@ -2,6 +2,7 @@
 
 - **상태** 등록 / 미착수
 - **등록일** 2026-12-18
+- **연계 작업** [RF-029](../RF/RF-029-cia402-drive-common-adapter.md)에서 B7 전이 전달과 FMU의 상승 에지 처리를 함께 검증한다. FMU 코어 수정은 이 TD에서 관리한다.
 - **대상** F-KR CMMT 직선축·회전축 FMU의 공통 드라이브 코어
 - **관련 문서** [TD 목록](README.md) · [TD-003](TD-003-f-kr-fault-reset-latch.md) · [RF-022](../RF/RF-022-f-kr-cmmt-fmu.md) · [ADR-013](../Design/ADR-013-drive-model-interface.md)
 

@@ -1,4 +1,12 @@
-# Soft ESC
+# Device Twin Coupler (DTC)
+
+**Fieldbus Integration & Simulation Time Control**
+
+Device Twin Coupler is the M3 name for Soft ESC. In the [M3 design](Doc/Design/ADR-012-external-model-interface.md), DTC connects virtual drives and remote I/O to EtherCAT and controls the progression of simulation time. Omniverse runs the behaviour models. The [implementation plan](Doc/project-plan.md) tracks M3 development.
+
+## Soft ESC v1.0 — current release
+
+The setup instructions below apply to the released version, which runs models locally. Existing image names, scripts and environment variables are unchanged.
 
 **Connect behaviour models to a real EtherCAT bus as virtual drives and remote I/O.**
 

@@ -21,6 +21,6 @@ DT Demo 완료 전에는 버그 및 이미 구현된 기능의 미비점만 TD�
 
 | 항목 | 문제 | 상태 | 관련 RF |
 | --- | --- | --- | --- |
-| [TD-009](TD-009-f-kr-fault-reset-rising-edge.md) | F-KR CMMT FMU가 B7 유지 중 재발한 Fault까지 해제 | 등록 / 미착수 | RF-015/018/022 |
+| [TD-009](TD-009-f-kr-fault-reset-rising-edge.md) | F-KR CMMT FMU가 B7 유지 중 재발한 Fault까지 해제 | 등록 / 미착수 | RF-015/018/022 · [RF-029](../RF/RF-029-cia402-drive-common-adapter.md) |
 
 [작업 일지](../Work_log.md) · [RF 목록](../RF/README.md)

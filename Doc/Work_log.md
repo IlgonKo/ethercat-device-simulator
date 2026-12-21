@@ -1546,3 +1546,74 @@ Halt bit8 거부 예외 제거, FMU 전달 시에만 bit8 마스킹. OD 원본 �
 
 - [ADR-012](Design/ADR-012-external-model-interface.md)와 [프로젝트 계획](project-plan.md)에 복동 실린더 및 아날로그 지연 모델의 입출력을 기록했다. OP 이탈 시 해당 station의 DO OFF·AO raw 0을 적용하고 모델 계산은 유지한다.
 - CPX 인터페이스의 SAFE-OP 설명과 모듈 ESI의 장애 시 기본값을 구분했다. 설계 문서 변경이며 실기기 출력 및 M3 연동은 미검증이다.
+
+## 2026-12-21 — Soft ESC Time Gearing 우선순위와 독립 시간 관리 후속 검토
+
+- [프로젝트 계획](project-plan.md)에 현행 로컬 축·I/O의 시간 처리와 M3 Time Gearing의 미결 사항을 기록했다. 배율 제어에 집중하고 EtherCAT·DC와 통신 감시는 기존 실제 시간 기준을 유지한다.
+- Simulation Time Manager 인계 내용과 잠정 4단계를 별도 후속 논의로 보관했다. 시간 이동·기준점 변경·상태 복원 및 AI 실험은 이번 구현 범위에서 제외했다. 신규 ADR이나 RF 확정, 소스 및 운영 설정 변경은 없다.
+
+## 2026-12-21 — M3 Time Gear 설정 경로 합의
+
+- [ADR-012](Design/ADR-012-external-model-interface.md)와 [프로젝트 계획](project-plan.md)에 방안 A를 반영했다. Orchestrator가 요청한 배율을 Soft ESC가 관리하고 Omniverse가 모델 시간에 적용한다.
+- [ADR-013](Design/ADR-013-drive-model-interface.md)과 [DT Demo 요구 대조](DT-demo-gap-analysis.md)의 설정 경로를 맞췄다. 구체적인 인터페이스와 적용 확인 절차는 미정이며 구현과 장치 설정은 변경하지 않았다.
+
+## 2026-12-21 — M3 가상장치 공통 Time Gear 설정
+
+- [ADR-012](Design/ADR-012-external-model-interface.md), [프로젝트 계획](project-plan.md)과 [DT Demo 요구 대조](DT-demo-gap-analysis.md)에 가상축·가상 Remote I/O 전체가 같은 Soft ESC 전용 OD 설정을 공유하는 원칙을 반영했다. 한 장치에서 SDO로 요청하고 다른 가상장치에서도 요청과 적용 결과를 구분해 확인한다.
+- 세부 OD 정의와 UDP 메시지 형식은 미확정이다. 문서만 변경했으며 구현 및 통신 시험은 진행하지 않았다.
+
+## 2026-12-21 — M3 Time Gearing 제어와 실행 책임 확정
+
+- [ADR-012](Design/ADR-012-external-model-interface.md)에서 앞선 배율 전달안을 갱신했다. Soft ESC가 전체 가상장치의 배율을 자동 제한하고 누적 목표 Step을 계산한다. Omniverse는 고정 간격으로 실행해 완료 Step과 실행 시간을 반환한다.
+- [ADR-009](Design/ADR-009-product-scope-and-boundaries.md), [ADR-013](Design/ADR-013-drive-model-interface.md), [프로젝트 계획](project-plan.md), [DT Demo 요구 대조](DT-demo-gap-analysis.md)의 책임 경계를 맞췄다. Omniverse 환경에서 ovFMI 공개 API를 활용하며 FMU에 시간 제어 신호를 추가하지 않는다.
+- Linux의 FMU 5개에 포함된 modelDescription.xml과 현행 호출 간격을 대조했다. 서로 다른 고정 Step을 요구할 때의 동기화 방식은 미결이다. 구현 변경과 Omniverse 실행 시험은 진행하지 않았다.
+
+## 2026-12-21 — M3 외부 Communication Step 2 ms 확정
+
+- [ADR-012](Design/ADR-012-external-model-interface.md)와 [프로젝트 계획](project-plan.md)에 가상축과 Remote I/O의 공통 Step을 2 ms로 확정했다. FMU 내부 계산 주기는 모델에 맡기고 Time Gearing은 누적 목표 Step 수로 제어한다.
+- 누적 목표와 패킷 누락 예시를 2 ms 기준으로 갱신했다. 기존 로컬 실행 코드는 유지했다. ovFMI 연동과 모델별 2 ms 동작 검증은 남아 있다.
+
+## 2026-12-21 — 기동 Benchmark 및 고정 운전 배율
+
+- [ADR-012](Design/ADR-012-external-model-interface.md)와 [프로젝트 계획](project-plan.md)에서 운전 중 자동 배율 조정안을 대체했다. 별도 기동 Benchmark로 세션 상한을 정하고 운전 초기 상태를 복원한다. 최대 배율 초과 요청은 SDO Abort로 거부한다.
+- 계측은 누적 목표 Step, 완료 Step, 실행 시간을 사용한다. 지속적인 성능 부족은 공통 Model Execution Fault로 처리하며 Watchdog 장애와 구분한다. 운전 중 자동 감속·복귀와 Fault 자동 해제는 허용하지 않는다.
+- Benchmark 세부 순서·수치와 모델 재초기화 방법은 제안 단계다. 문서만 변경했다.
+
+## 2026-12-21 — M3 프로세스 구성과 Device Profile Runtime 명칭 확정
+
+- [ADR-012](Design/ADR-012-external-model-interface.md)와 [프로젝트 계획](project-plan.md)에 EtherCAT Slave(C++)와 Device Profile Runtime(Python)의 분리 및 내부 IPC 유지 결정을 반영했다. 장치 프로파일·공통 어댑터·시간 관리·외부 모델 통신은 Python 프로세스가 담당하고 Omniverse가 동작 모델을 실행한다.
+- 기존 v1.0의 Functional Model Host 설명과 실행 코드는 유지했다. 모듈별 상세 사양은 구현 단계에서 정한다.
+
+## 2026-12-21 — M3 아키텍처 리뷰 및 시험 환경 논의
+
+- [ADR-012](Design/ADR-012-external-model-interface.md), [ADR-013](Design/ADR-013-drive-model-interface.md), [ADR-008](Design/ADR-008-diagnostic-fault.md)에 장애 시 이전 운전 취소·자동 재개 방지, 배율과 무관한 필수 전이 관측, 장치 Fault와 공통 Step 실행 장애의 구분을 반영했다.
+- Benchmark 결과의 유효 범위를 모델 실행 환경으로 명확히 했다. 3축·실린더 2개 예시에서 실행 정보를 포함한 UDP 페이로드는 입력 470바이트, 출력 184바이트다. DT Only / Sync 배율 허용 정책은 Orchestrator가 담당한다.
+- [프로젝트 계획](project-plan.md)에 Motion Server의 Windows 선행 검증 및 Linux 이전 순서와 FMU 5개의 자료형·OS 제약을 기록했다. 시험 호스트 선정은 논의 중이다. 구현·이미지 빌드·운영 설정 변경이나 물리 연동 시험은 진행하지 않았다.
+
+## 2026-12-21 — Edge-ubuntu의 M3 시험용 EtherCAT 포트 확정
+
+- [프로젝트 계획](project-plan.md)에 기존 DT Demo용 `enp1s0`와 M3 시험용 `eno1`을 구분했다. 관리 주소 `192.168.5.92`의 현재 SSH 및 DT Demo Workstation 방향 경로는 추가 NIC `enx00e04c5347b8`에서 확인했다.
+- Windows 전용 NIC와의 직결 및 실제 통신은 시험 전에 확인한다. 운영 설정, 배선, Docker 실행 상태는 변경하지 않았다.
+
+## 2026-12-21 — M3 시험용 FMU Runtime Emulator 배치
+
+- [프로젝트 계획](project-plan.md)에 Windows Motion Server와 Edge-ubuntu의 Soft ESC M3·FMU Runtime Emulator 구성을 반영했다. 두 시험 컨테이너는 호스트 내부 UDP로 연결한다. 운영 Soft ESC는 기존 `enp1s0` 구성을 유지한다.
+- Windows 노트북의 격리된 Linux Docker에서 FMPy로 기존 FMU 5개를 2 ms 간격으로 실행했다. F-KR 직선·회전축 Homing과 PP, 실린더 전진·후진, 아날로그 지연 및 Copley 대기 상태를 확인했다. 이 결과는 FMU 단독 실행 검증이며 Edge-ubuntu의 M3 컨테이너 배포, UDP·EtherCAT 및 실제 Omniverse 연동 검증은 남아 있다.
+
+## 2026-12-21 — M3 구현 작업 등록
+
+- [RF 목록](RF/README.md)에 [RF-026](RF/RF-026-external-model-communication.md)~[RF-034](RF/RF-034-omniverse-runtime-integration.md) 9건을 예정으로 등록했다. [프로젝트 계획](project-plan.md)에 4단계 선행 관계와 검증 목표 6개를 반영했다.
+- [ADR-012](Design/ADR-012-external-model-interface.md)와 [ADR-013](Design/ADR-013-drive-model-interface.md)에 구현 항목을 연결했다. [RF-029](RF/RF-029-cia402-drive-common-adapter.md)의 B7 전달 검증과 [TD-009](TD/TD-009-f-kr-fault-reset-rising-edge.md)의 FMU 코어 수정 책임을 구분했다.
+- 통신 모듈 경계와 미결 패킷 계약은 RF-026 착수 전에 검토한다. 이번 작업은 문서 등록에 한정하며 v1.0 운영 환경과 기존 RF·TD 상태는 유지했다.
+
+## 2026-12-21 — M3 제품명과 외부 실행 정보 확정
+
+- M3 제품명을 **Device Twin Coupler(DTC)**로 결정했다. [제품 경계](Design/ADR-009-product-scope-and-boundaries.md)와 M3 문서에 반영했다. 기존 Soft ESC v1.0의 명칭과 운전·검증 이력은 보존했다.
+- [ADR-012](Design/ADR-012-external-model-interface.md)와 [RF-026](RF/RF-026-external-model-communication.md)에 `simulation_id`, `simulation_status`, `simulation_error_code`를 반영했다. 출력 공통 정보가 16바이트에서 28바이트로 증가해 3축·실린더 2개 예시의 전체 출력은 196바이트다.
+- 다음 논의는 기동 Benchmark와 운전 초기화 절차다. 이번 변경은 설계 문서에 한정하며 패킷 구현과 운전 환경은 변경하지 않았다.
+
+## 2026-12-21 — RF-026 통신 모듈 구현 및 검증
+
+- [RF-026](RF/RF-026-external-model-communication.md)의 별도 통신 모듈과 세션·Watchdog·제어 작업을 구현했다. 이름과 방향별 길이를 검증하고 전체 이미지 단위로 교환한다.
+- [검증 기록](Validation/RF-026/2026-12-21-udp.md) 기준 자동 시험 31건을 3회 통과했다. 별도 프로세스에서 실제 UDP로 3축·실린더 2개 신호를 교환했다. 기존 통합 시험의 실패·오류 목록은 기준 커밋과 동일했다.
+- 운영 버스와 컨테이너는 변경하지 않았다. 실제 M3 FMU 계산 및 EtherCAT 연동은 RF-027 이후에 진행한다.

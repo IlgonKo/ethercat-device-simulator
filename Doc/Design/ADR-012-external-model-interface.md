@@ -1,12 +1,17 @@
 # ADR-012 — 외부 동작 모델 실행과 프로파일별 공통 어댑터
 
 - **결정 상태** 채택 · 2026-12-18
-- **적용 범위** M3 목표 구조 · 설계 합의, 구현 미착수
-- **현행 제품** v1.0 계열은 로컬 Functional Model Host에서 FMU를 실행한다. M3의 구현·검증 상태는 [프로젝트 계획](../project-plan.md)에서 관리한다.
+- **적용 범위** M3 목표 구조 · RF-026 통신 모듈 구현 완료, 모델 및 장치 연동은 후속 RF
+- **제품명** Device Twin Coupler(DTC) · Fieldbus Integration & Simulation Time Control
+- **현행 제품** Soft ESC v1.0 계열은 로컬 Functional Model Host에서 FMU를 실행한다. M3의 구현·검증 상태는 [프로젝트 계획](../project-plan.md)에서 관리한다.
 
 ## 결정 요약
 
-Soft ESC는 외부 시뮬레이션 환경에서 실행되는 동작 모델을 동일 EtherCAT 버스의 가상 장치로 제공한다. Soft ESC가 장치 프로파일별로 공통 어댑터를 하나씩 구현한다. 동작 모델은 프로파일에 맞는 공통 입출력 계약을 제공하며, 제조사별 차이는 모델 쪽 Wrapper가 처리한다. M3의 실행 환경은 Omniverse다.
+M3부터 제품명을 **Device Twin Coupler(DTC)**로 정한다. DTC는 실제 시간으로 동작하는 제어 시스템과 시뮬레이션 시간으로 동작하는 장치 모델을 Fieldbus 수준에서 연결한다. EtherCAT 통신, 장치 프로파일 변환과 Time Gearing을 담당하고 외부 실행부가 동작 모델을 계산한다.
+
+DTC는 외부 시뮬레이션 환경에서 실행되는 동작 모델을 동일 EtherCAT 버스의 가상 장치로 제공한다. DTC가 장치 프로파일별로 공통 어댑터를 하나씩 구현한다. 동작 모델은 프로파일에 맞는 공통 입출력 계약을 제공하며, 제조사별 차이는 모델 쪽 Wrapper가 처리한다. M3의 실행 환경은 Omniverse다.
+
+**M3의 Step은 모든 가상축과 Remote I/O에 공통으로 적용하는 외부 Communication Step(2 ms)이다.** 한 Step은 ovFMI가 모델을 시뮬레이션 시간으로 2 ms 진행시키는 단위다. FMU 내부의 적분 간격과 제어 알고리즘의 계산 주기는 각 모델이 관리한다. DTC는 이를 설정하지 않는다.
 
 공통 입출력 계약은 이 프로젝트에서 정의한다. EtherCAT Master에는 기존 CiA 402 Drive 및 EtherCAT Modular Device Profile 인터페이스를 유지한다. 외부 모델의 변수명, FMU 파일 구조 또는 Omniverse 내부 식별자를 Master의 장치 인터페이스에 추가하지 않는다.
 
@@ -14,38 +19,56 @@ Soft ESC는 외부 시뮬레이션 환경에서 실행되는 동작 모델을 �
 
 기존 F-KR CMMT는 PP 명령 수락·궤적 생성·위치 계산을 한 FMU에서 처리한다. CopleyDriveSim은 위치를 count로 표현하고 Profile Velocity와 Profile Acceleration을 변경 가능한 FMI 파라미터로 받는다. 두 모델 모두 FMI를 사용하지만 입력의 의미와 지원 기능이 다르다. 다른 팀의 CMMT FMU가 제공하는 기능은 산출물과 동작 시험으로 확인해야 한다.
 
-모델별 차이를 Soft ESC에서 계속 처리하면 FMU를 교체할 때마다 장치 측 코드를 수정해야 한다. 특히 속도 입력만 받는 모델의 PP 궤적을 Soft ESC의 실시간 시계로 생성하면 Time Gear 적용 시 궤적과 모델의 시간이 어긋난다. 그래서 동작 계산과 그에 필요한 보완 로직을 같은 시뮬레이션 시간에서 실행한다.
+모델별 차이를 DTC에서 계속 처리하면 FMU를 교체할 때마다 장치 측 코드를 수정해야 한다. 특히 속도 입력만 받는 모델의 PP 궤적을 DTC의 실시간 시계로 생성하면 Time Gear 적용 시 궤적과 모델의 시간이 어긋난다. 그래서 동작 계산과 그에 필요한 보완 로직을 같은 시뮬레이션 시간에서 실행한다.
 
 ## 논리 구조와 실행 위치
 
 가상 장치는 EtherCAT Slave와 기능 모델(Functional Model)로 구성된다. 기능 모델은 장치 프로파일, 어댑터, 동작 모델(Behaviour Model)을 묶는 논리적 단위이며 M3에서는 두 실행 환경에 걸쳐 동작한다.
+
+### DTC의 두 프로세스
+
+**EtherCAT Slave(C++)와 Device Profile Runtime(Python)을 별도 프로세스로 유지한다.** M3에서는 기존 Functional Model Host가 맡던 장치 프로파일 처리를 Device Profile Runtime으로 이어가고 동작 모델 실행은 Omniverse로 옮긴다. 두 프로세스는 같은 DTC 컨테이너 안에서 IPC로 연결한다.
 
 ```text
 Orchestrator ── 운전 지령 ──▶ Motion Server
                                   │
                            공통 EtherCAT 버스
                             ├─ 실제 드라이브 / I/O
-                            └─ Soft ESC
-                                ├─ EtherCAT Slave · Mailbox · PDO / SDO
-                                ├─ 장치 프로파일 · 장치별 OD
-                                ├─ 프로파일별 공통 어댑터
-                                └─ 모델 통신
-                                      ↕ UDP Unicast · 고정 구조 바이너리
-                                      Omniverse
-                                      ├─ Simulation Runtime · ovFMI
-                                      ├─ 동작 모델 · 필요 시 Wrapper + FMU
-                                      └─ USD / PhysX
+                            └─ DTC 컨테이너
+                               ├─ EtherCAT Slave (C++)
+                               │  └─ ESC · Mailbox · SDO/PDO · PDO 매핑
+                               │  ↕ IPC
+                               └─ Device Profile Runtime (Python)
+                                  ├─ 장치 프로파일 · 장치별 OD · 파라미터 저장
+                                  ├─ CiA 402 Drive / Modular Remote I/O 공통 어댑터
+                                  ├─ Simulation Time Manager · 진단
+                                  └─ Communication Module (DTC)
+                                       ↕ UDP Unicast
+                                  Omniverse
+                                  ├─ Communication Module (외부 실행부)
+                                  ├─ Simulation Runtime · ovFMI
+                                  ├─ 동작 모델 · 필요 시 Wrapper + FMU
+                                  └─ USD / PhysX
 ```
 
 | 영역 | 책임 |
 | --- | --- |
-| Soft ESC의 EtherCAT Slave | AL 상태, Mailbox, SDO/PDO, 축 PDO 매핑 및 저장, CPX의 모듈 구성에 따른 고정 매핑 |
-| Soft ESC의 장치 프로파일 | 장치 Identity·ESI, 장치당 단일 논리 OD, 접근 규칙, 파라미터 저장·복원, 채널 구성 |
-| Soft ESC의 공통 어댑터 | OD·채널과 공통 모델 신호 사이의 타입·단위·의미 변환, 지원 조건 확인, 반환값을 같은 장치에 반영 |
-| Soft ESC의 모델 통신 | 모델 인스턴스별 입력 전달·결과 수신, 연결 상태와 피드백 유효성 확인, 통신 장애 처리 |
-| Omniverse의 실행 환경 | FMU 생성·초기화·Step·Reset·종료, 시뮬레이션 시계 및 FMU와 PhysX의 진행 순서 관리 |
+| EtherCAT Slave | ESC·AL 상태, Mailbox, SDO/PDO 전송, 축 PDO 매핑의 검증·저장, CPX 모듈 구성에 따른 고정 매핑 |
+| Device Profile Runtime · 장치 프로파일 | 장치 Identity·ESI, 장치당 단일 논리 OD, 접근 규칙, 동작 파라미터 저장·복원, 채널 구성 |
+| Device Profile Runtime · 공통 어댑터 | OD·채널과 공통 모델 신호 사이의 타입·단위·의미 변환, 지원 조건 확인, 반환값을 같은 장치에 반영 |
+| Device Profile Runtime · 모델 통신과 진단 | 전체 인스턴스의 입출력 이미지 일괄 교환, 세션·피드백 유효성 감시, 장애 진단 및 프로파일별 상태 반영 |
+| Device Profile Runtime · Simulation Time Manager | 모델 구성별 Benchmark 요청과 공통 배율 상한 결정, 명시적 배율 요청 처리, 누적 목표 Step 계산 및 운전 중 성능 감시 |
+| Omniverse의 실행 환경 | ovFMI를 통한 FMU 생성·초기화·Step·Reset·종료, 목표까지 FMU·Wrapper·PhysX 진행, 완료 Step 및 실행 시간 반환 |
 | 동작 모델과 Wrapper | 드라이브 운전 상태 머신, 명령 수락, 궤적 생성, 위치·속도, 도달·Fault 등 지원 동작을 계산하고 일관된 결과 제공 |
 | Orchestrator | DT Only / Sync 결정, Pairing과 명령 분배, 공정 및 복구 정책 |
+
+EtherCAT Slave는 Omniverse의 응답이나 계산 완료를 기다리지 않고 EtherCAT 프레임을 처리한다. Device Profile Runtime은 같은 주기의 축·I/O 입력을 묶고, 완료 시점이 같은 전체 피드백을 한 번에 갱신한다. 프로세스 간에 PDO 매핑을 복제하거나 장치별 OD를 이중으로 관리하지 않는다. 모델 통신과 시간 관리는 Device Profile Runtime 내부 모듈로 둔다.
+
+### M3 공통 실행 원칙 — 2026-12-21 리뷰 반영
+
+1. **운전 재개 방지** — 통신 장애 시 Omniverse의 Simulation Runtime이 모델 측에서 이전 축 운전을 취소하고 새 복구 절차 전까지 재개를 차단한다. 필요한 기능이 FMU에 없으면 모델 측 Wrapper가 보완한다. DTC의 합성 Fault와 모델의 실제 운전 취소를 각각 검증한다.
+2. **필수 전이 관측** — 배율과 한 번에 처리한 Step 수에 관계없이 Fault Reset의 CW B7 상승·해제와 재Homing의 SW B15 해제·재설정을 상대방이 관측할 수 있어야 한다. 최종 이미지만으로 사라지는 전이는 실행부와 공통 어댑터가 협력해 보존한다. 원시 UDP 계층은 CiA 402를 해석하지 않는다. [ADR-013](ADR-013-drive-model-interface.md)의 상태 의미와 최신 이미지 원칙은 유지한다.
+3. **장애 범위** — 정상적으로 계산된 개별 장치의 Fault는 해당 장치에 한정한다. 한 인스턴스의 실행 실패라도 공통 Step을 완료할 수 없으면 같은 Simulation Clock을 공유하는 전체 가상장치에 Model Execution Fault를 적용한다. 실제 장치의 정지·복구 정책은 상위 제어 경로에서 담당한다.
 
 ### 프로파일별 공통 어댑터
 
@@ -65,49 +88,49 @@ Orchestrator ── 운전 지령 ──▶ Motion Server
 
 ## 전체 가상장치의 비동기 일괄 교환
 
-`ACTIVE`에서 Soft ESC는 **이번 EtherCAT 주기의 명령을 Omniverse로 보내고, 이번 응답에는 이미 확보한 최신 유효 상태를 사용한다.** 주기 N의 명령을 처리한 결과는 빨라도 N+1부터 Motion Server에 반환한다. N+1 응답을 구성할 때까지 새 결과가 도착하지 않으면 직전 상태를 유지한다. 고정된 한 주기 안에 계산이 끝난다는 보장은 없다.
+`ACTIVE`에서 DTC는 **이번 EtherCAT 주기의 명령을 Omniverse로 보내고, 이번 응답에는 이미 확보한 최신 유효 상태를 사용한다.** 주기 N의 명령을 처리한 결과는 빨라도 N+1부터 Motion Server에 반환한다. N+1 응답을 구성할 때까지 새 결과가 도착하지 않으면 직전 상태를 유지한다. 고정된 한 주기 안에 계산이 끝난다는 보장은 없다.
 
 ### 주기 데이터 전송
 
-Soft ESC와 Omniverse는 각각 통신 모듈을 두고 **UDP Unicast로 세션 내 배치가 고정된 바이너리 데이터**를 교환한다. 양쪽은 송신과 수신을 독립적으로 처리한다. 누락된 주기 데이터는 재전송하지 않고 다음 송신 시 최신값을 보낸다.
+DTC와 Omniverse는 각각 통신 모듈을 두고 **UDP Unicast로 세션 내 배치가 고정된 바이너리 데이터**를 교환한다. 양쪽은 송신과 수신을 독립적으로 처리한다. 누락된 주기 데이터는 재전송하지 않고 다음 송신 시 최신값을 보낸다.
 
 - Session ID로 현재 세션과 이전 세션을 구분한다. Sequence Number로 같은 세션의 중복과 순서 역전을 판별한다. 이전 세션, 중복 또는 오래된 패킷으로 버퍼를 덮어쓰거나 Watchdog을 갱신하지 않는다.
 - 두 식별자는 통신 모듈에서 처리한다. 동작 모델의 입력·출력 변수나 드라이브 명령 수락 신호에 추가하지 않는다.
 
 ### 양방향 Watchdog
 
-다섯 메시지 모두 26바이트 공통 헤더의 마지막 2바이트에 `watchdog_counter`(WD)를 둔다. 양쪽은 주기 이미지의 WD로 통신 진행 여부를 감시한다. 별도 Heartbeat나 명령별 ACK 패킷을 추가하지 않는다. 방향별 `sequence_number`는 중복·역순 판정에 사용한다. WD가 진행해도 FMU의 계산 완료나 명령 수락까지 확인할 수는 없다.
+일곱 메시지 모두 26바이트 공통 헤더의 마지막 2바이트에 `watchdog_counter`(WD)를 둔다. 양쪽은 주기 이미지의 WD로 통신 진행 여부를 감시한다. 별도 Heartbeat나 주기 운전 지령별 ACK 패킷을 추가하지 않는다. 시뮬레이션 제어 요청·응답은 WD를 갱신하지 않는다. 방향별 `sequence_number`는 중복·역순 판정에 사용한다. WD가 진행해도 FMU의 계산 완료나 명령 수락까지 확인할 수는 없다.
 
 | 상황 | WD 규칙 |
 | --- | --- |
 | 새 세션 수립·재연결 | 이전 세션의 WD와 수신 이력을 폐기하고 0에서 시작한다. `SESSION_REQ`, `SESSION_ESTABLISHED`, `SESSION_REJECTED`는 항상 0이다. 같은 요청의 재시도나 응답 중복으로 진행 중인 세션의 WD를 초기화하지 않는다. |
 | 첫 유효 입력 수신 전 | Omniverse가 먼저 보내는 `MODEL_OUTPUTS`의 WD는 0이다. 이 출력은 최초 피드백으로 사용할 수 있지만 왕복을 확인한 것은 아니다. |
-| Soft ESC → Omniverse | `ACTIVE`의 첫 `MODEL_INPUTS`는 WD 1이다. 이후 응답을 기다리지 않고 매 EtherCAT 주기에 WD를 진행시킨다. 입력 데이터가 같아도 새 주기이면 WD가 진행한다. |
-| Omniverse → Soft ESC | 마지막으로 수락한 유효 입력의 WD에 1을 더해 `MODEL_OUTPUTS`에 넣는다. 새 유효 입력이 없으면 출력 순번이 증가해도 WD는 그대로 유지한다. |
+| DTC → Omniverse | `ACTIVE`의 첫 `MODEL_INPUTS`는 WD 1이다. 이후 응답을 기다리지 않고 매 EtherCAT 주기에 WD를 진행시킨다. 입력 데이터가 같아도 새 주기이면 WD가 진행한다. |
+| Omniverse → DTC | 마지막으로 수락한 유효 입력의 WD에 1을 더해 `MODEL_OUTPUTS`에 넣는다. 새 유효 입력이 없으면 출력 순번이 증가해도 WD는 그대로 유지한다. |
 | 순환 | UInt16 덧셈은 `(WD + 1) mod 65536`을 적용한다. 65535 다음은 0이다. 정상 주기 교환에서 0도 유효하며 세션 초기화로 간주하지 않는다. |
 
 예를 들어 입력 WD가 1, 2, 3이면 출력 WD는 4가 될 수 있고, 이후 입력이 5, 6이면 출력은 7이 될 수 있다. 양쪽의 송신 주기가 다르므로 모든 값이 차례로 도착하거나 홀수·짝수가 교대할 필요는 없다. 입력 WD가 65535인 경우 출력 WD는 0이다. 같은 입력에 대해 출력을 여러 번 전송해도 0을 유지한다.
 
-- 현재 세션의 완전하고 유효한 새 이미지만 평가한다. Omniverse는 입력 WD를, Soft ESC는 반환 WD를 감시한다. 순서는 방향별 순번으로 검증한다. WD의 숫자 크기만으로 순환 전후를 판단하지 않는다.
+- 현재 세션의 완전하고 유효한 새 이미지만 평가한다. Omniverse는 입력 WD를, DTC는 반환 WD를 감시한다. 순서는 방향별 순번으로 검증한다. WD의 숫자 크기만으로 순환 전후를 판단하지 않는다.
 - 같은 WD를 담은 새 이미지로 데이터는 갱신할 수 있으나 감시 시간은 연장하지 않는다. 세션 메시지와 중복·역순·불완전한 이미지도 감시 시간을 연장하지 않는다.
-- 정상 교환 중 양측 모두 Time Gear와 독립적인 로컬 실제 경과 시간으로 **500 ms** 동안 상대 WD가 진행하지 않으면 세션을 무효화하고 주기 송신을 중단한다. 출력 방향만 끊기면 Soft ESC의 송신 중단 후 Omniverse가 만료될 수 있다. 양쪽의 검출 시각이 같을 필요는 없다.
-- 최초 데이터 대기는 양쪽 모두 5,000 ms다. Soft ESC는 첫 입력 송신 시점부터 반환 WD를, Omniverse는 첫 유효 입력 수신 시점부터 입력 WD를 각각 500 ms 기준으로 감시한다. 최초 연결과 재연결에 같은 규칙을 적용한다.
+- 정상 교환 중 양측 모두 Time Gear와 독립적인 로컬 실제 경과 시간으로 **500 ms** 동안 상대 WD가 진행하지 않으면 세션을 무효화하고 주기 송신을 중단한다. 출력 방향만 끊기면 DTC의 송신 중단 후 Omniverse가 만료될 수 있다. 양쪽의 검출 시각이 같을 필요는 없다.
+- 최초 데이터 대기는 양쪽 모두 5,000 ms다. DTC는 첫 입력 송신 시점부터 반환 WD를, Omniverse는 첫 유효 입력 수신 시점부터 입력 WD를 각각 500 ms 기준으로 감시한다. 최초 연결과 재연결에 같은 규칙을 적용한다.
 
 ### 전체 가상장치 Process Image 일괄 전송
 
-**모든 가상 Drive와 Remote I/O의 주기 데이터를 방향별로 하나의 Process Image에 담아 일괄 전송한다.** 같은 시점의 축과 I/O 상태를 함께 적용하고, 장치마다 헤더와 송수신 처리를 반복하는 비용을 줄인다. 이 범위는 Soft ESC가 제공하는 가상장치에 한정한다.
+**모든 가상 Drive와 Remote I/O의 주기 데이터를 방향별로 하나의 Process Image에 담아 일괄 전송한다.** 같은 시점의 축과 I/O 상태를 함께 적용하고, 장치마다 헤더와 송수신 처리를 반복하는 비용을 줄인다. 이 범위는 DTC가 제공하는 가상장치에 한정한다.
 
 | 방향 | 한 이미지에 담는 데이터 | 적용 기준 |
 | --- | --- | --- |
-| Soft ESC → Omniverse | 같은 EtherCAT 주기에서 구성한 전체 동작 모델 인스턴스의 표준 입력 | Omniverse가 완성된 입력 이미지를 같은 Simulation Step 경계에서 함께 적용한다. |
-| Omniverse → Soft ESC | 같은 Simulation Step 기준의 전체 동작 모델 인스턴스의 표준 출력 | Soft ESC가 완성된 최신 출력 이미지를 한 번에 교체하고 이후 EtherCAT 응답에 사용한다. |
+| DTC → Omniverse | 같은 EtherCAT 주기에서 구성한 전체 동작 모델 인스턴스의 표준 입력 | Omniverse가 완성된 입력 이미지를 같은 Simulation Step 경계에서 함께 적용한다. |
+| Omniverse → DTC | 같은 Simulation Step 기준의 전체 동작 모델 인스턴스의 표준 출력 | DTC가 완성된 최신 출력 이미지를 한 번에 교체하고 이후 EtherCAT 응답에 사용한다. |
 
 ### 동작 모델 인스턴스 기준의 데이터 구성
 
-**Process Image의 데이터 단위는 동작 모델 인스턴스다.** Omniverse는 각 인스턴스와 표준 입출력 신호만 알면 된다. EtherCAT Slave 순서, OD 주소, PDO 배치, CPX station·모듈·채널 번호와 바인딩은 Soft ESC가 관리하며 Omniverse에 전달하지 않는다.
+**Process Image의 데이터 단위는 동작 모델 인스턴스다.** Omniverse는 각 인스턴스와 표준 입출력 신호만 알면 된다. EtherCAT Slave 순서, OD 주소, PDO 배치, CPX station·모듈·채널 번호와 바인딩은 DTC가 관리하며 Omniverse에 전달하지 않는다.
 
-- **Drive** — Soft ESC의 공통 어댑터가 각 축 OD와 [ADR-013](ADR-013-drive-model-interface.md)의 표준 입력 17개·출력 4개를 양방향으로 변환한다.
-- **Remote I/O** — Soft ESC의 공통 I/O 어댑터가 기존 채널 바인딩에 따라 DO·AO에서 동작 모델 입력을 구성하고, 반환된 모델 출력을 DI·AI에 반영한다. 한 station에 연결된 여러 모델은 인스턴스별로 구분한다. 여러 station에 걸친 한 모델은 이미지에 한 번만 포함한다.
+- **Drive** — DTC의 공통 어댑터가 각 축 OD와 [ADR-013](ADR-013-drive-model-interface.md)의 표준 입력 17개·출력 4개를 양방향으로 변환한다.
+- **Remote I/O** — DTC의 공통 I/O 어댑터가 기존 채널 바인딩에 따라 DO·AO에서 동작 모델 입력을 구성하고, 반환된 모델 출력을 DI·AI에 반영한다. 한 station에 연결된 여러 모델은 인스턴스별로 구분한다. 여러 station에 걸친 한 모델은 이미지에 한 번만 포함한다.
 
 예를 들어 [두 station 시험 구성](../../tests/fixtures/cpx-fmu.env)에서 `cylinder0.extend`와 `cylinder0.retract`는 각각 `io0`와 `io1`에서 온다. Omniverse는 `cylinder0`의 두 입력을 함께 받고 `extended`와 `retracted`를 반환한다. 같은 모델 신호를 다른 CPX 채널로 옮겨도 Omniverse의 입출력 계약은 유지된다.
 
@@ -130,17 +153,17 @@ Soft ESC와 Omniverse는 각각 통신 모듈을 두고 **UDP Unicast로 세션 
 
 #### EtherCAT station의 OP 이탈
 
-**OP를 벗어난 station의 출력은 DO OFF, AO raw 0으로 전환하고 동작 모델 계산은 계속한다.** Soft ESC가 해당 station에 연결된 모델 입력에만 적용한다. `input_valid` 필드를 추가하지 않는다. 여러 station에 걸친 인스턴스에서는 정상 station의 유효한 지령을 유지한다.
+**OP를 벗어난 station의 출력은 DO OFF, AO raw 0으로 전환하고 동작 모델 계산은 계속한다.** DTC가 해당 station에 연결된 모델 입력에만 적용한다. `input_valid` 필드를 추가하지 않는다. 여러 station에 걸친 인스턴스에서는 정상 station의 유효한 지령을 유지한다.
 
 - OP 복귀 후 새 유효 RxPDO를 받기 전까지 OFF/0을 유지한다. 이전 지령을 재생하지 않는다. DI·AI는 유효한 모델 피드백을 사용한다. 실린더 양쪽 DO가 OFF여도 강제 정지·후진이나 센서 초기화를 합성하지 않는다.
 - 이 결정은 M3에서 [RF-013](../RF/RF-013-virtual-io.md)의 입력 station OP 이탈 시 계산 일시정지 동작을 대체한다. 필수 채널의 구성 누락과 OP 이탈을 구분한다.
-- Festo CPX-AP-I-EC-M12 사용 설명서 2025-05d 30쪽 표 39는 SAFE-OP에서 출력 유지를 설명한다. CPX-AP-I-8DO-M8-3P와 CPX-AP-I-4AI4AO-U-I-M12의 ESI는 별도의 장애 시 동작(`Behavior in fail state`) 기본값으로 `Reset outputs`를 정의한다. 모든 OP 이탈에 OFF/0을 적용하는 것은 Soft ESC의 선택이다. AO raw 0에 대응하는 물리 출력은 채널 설정에 따라 달라진다.
+- Festo CPX-AP-I-EC-M12 사용 설명서 2025-05d 30쪽 표 39는 SAFE-OP에서 출력 유지를 설명한다. CPX-AP-I-8DO-M8-3P와 CPX-AP-I-4AI4AO-U-I-M12의 ESI는 별도의 장애 시 동작(`Behavior in fail state`) 기본값으로 `Reset outputs`를 정의한다. 모든 OP 이탈에 OFF/0을 적용하는 것은 DTC의 선택이다. AO raw 0에 대응하는 물리 출력은 채널 설정에 따라 달라진다.
 
 ### 사전 정의한 인스턴스 이름으로 연결
 
-Soft ESC와 Omniverse는 동일한 동작 모델 인스턴스 이름을 사전에 설정한다. Soft ESC는 **매 송신 주기마다 각 인스턴스 이름과 해당 모델의 표준 입력 데이터를 한 쌍으로** Process Image에 담는다. Omniverse는 수신한 이름으로 입력을 적용할 인스턴스를 찾는다. 초기 접속 시 숫자 Model ID를 협상하거나 패킷 순서와 EtherCAT Slave Index로 대상을 결정하지 않는다.
+DTC와 Omniverse는 동일한 동작 모델 인스턴스 이름을 사전에 설정한다. DTC는 **매 송신 주기마다 각 인스턴스 이름과 해당 모델의 표준 입력 데이터를 한 쌍으로** Process Image에 담는다. Omniverse는 수신한 이름으로 입력을 적용할 인스턴스를 찾는다. 초기 접속 시 숫자 Model ID를 협상하거나 패킷 순서와 EtherCAT Slave Index로 대상을 결정하지 않는다.
 
-| 대상 | [Soft ESC 설정](../../.env.example) | 송신 항목 예시 |
+| 대상 | [DTC 설정](../../.env.example) | 송신 항목 예시 |
 | --- | --- | --- |
 | Drive | `DEVICE_SIMULATOR_AXIS_NAMES`의 축 이름 | `virtual-axis-0` + Drive 표준 입력 17개 |
 | Remote I/O에 연결된 모델 | `DEVICE_SIMULATOR_IO_MODELS`의 `인스턴스:프리셋` 중 인스턴스 이름 | `cylinder0` + `extend`, `retract` |
@@ -149,7 +172,7 @@ Soft ESC와 Omniverse는 동일한 동작 모델 인스턴스 이름을 사전�
 
 ### 바이너리 데이터 표현
 
-Soft ESC와 Omniverse는 양방향 모두 동일한 규칙으로 26바이트 공통 헤더, 인스턴스 블록과 모델 신호를 직렬화한다. 적용 범위는 UDP 페이로드다. IP·UDP 헤더와 EtherCAT 측 데이터 형식은 그대로 유지한다.
+DTC와 Omniverse는 양방향 모두 동일한 규칙으로 26바이트 공통 헤더, 인스턴스 블록과 모델 신호를 직렬화한다. 적용 범위는 UDP 페이로드다. IP·UDP 헤더와 EtherCAT 측 데이터 형식은 그대로 유지한다.
 
 | 항목 | 표현 |
 | --- | --- |
@@ -164,40 +187,46 @@ Soft ESC와 Omniverse는 양방향 모두 동일한 규칙으로 26바이트 공
 
 ### 공통 헤더 (26바이트)
 
-모든 메시지에 동일한 헤더를 사용한다. 오프셋은 메시지 시작을 0으로 하는 바이트 위치다. 필드 사이에 패딩을 두지 않으며 주기 데이터의 첫 인스턴스 블록은 오프셋 26에서 시작한다.
+모든 메시지에 동일한 헤더를 사용한다. 오프셋은 메시지 시작을 0으로 하는 바이트 위치다. 필드 사이에 패딩을 두지 않으며 페이로드는 오프셋 26에서 시작한다. 주기 데이터의 첫 인스턴스 오프셋은 공통 실행 정보의 배치에 따라 산정한다.
 
 | 오프셋 | 필드 | 자료형 | 바이트 수 | 의미 |
 | ---: | --- | --- | ---: | --- |
 | 0 | `protocol_version` | UInt16 | 2 | 통신 규격 버전. 초기값 `0x0001` |
 | 2 | `message_type` | UInt16 | 2 | 아래 메시지 타입 표의 코드 |
-| 4 | `session_id` | UInt64 | 8 | Soft ESC가 세션 시작 시 임의로 생성하고 Omniverse가 해당 세션의 응답과 출력에 그대로 포함하는 값 |
+| 4 | `session_id` | UInt64 | 8 | DTC가 세션 시작 시 임의로 생성하고 Omniverse가 해당 세션의 응답과 출력에 그대로 포함하는 값 |
 | 12 | `sequence_number` | UInt64 | 8 | 해당 세션에서 송신 측이 방향별로 독립 관리하는 순번 |
 | 20 | `instance_count` | UInt16 | 2 | 주기 이미지의 블록 수 또는 세션 요청의 설명 수. 성공 응답은 0 |
 | 22 | `payload_length` | UInt16 | 2 | 26바이트 공통 헤더를 제외한 페이로드의 바이트 수 |
 | 24 | `watchdog_counter` | UInt16 | 2 | 양방향 통신 감시 카운터. 세션 메시지는 0, 주기 이미지는 위 WD 규칙 적용 |
 
 - **세션** — 새 세션에서는 새 Session ID를 사용한다. 수신 측은 현재 세션에 속한 데이터만 적용한다. 임의로 생성한 ID의 숫자 크기로 세션의 선후 관계를 판정할 수 없다.
-- **순번** — 입력과 출력의 송신 주기가 다르므로 각 수신 측은 같은 세션, 같은 방향에서 마지막으로 수락한 순번과 비교한다. 더 최신인 유효 이미지를 적용하고 중간 누락분은 기다리지 않는다. 출력 순번은 특정 입력 명령의 수락이나 처리 완료를 의미하지 않는다.
-- **길이와 개수** — 수신 측은 완성된 이미지가 `26 + payload_length`바이트이고, 블록 수가 `instance_count`와 일치하며, 각 블록 길이의 합이 `payload_length`와 일치하는지 확인한다. 이름과 블록의 메타데이터도 길이에 포함한다.
+- **순번** — 같은 세션의 제어 메시지와 주기 이미지는 방향별 송신 순번을 공유한다. 최신 이미지끼리 순번을 비교하고 제어 응답은 작업별로 대조한다. [RF-026](../RF/RF-026-external-model-communication.md)에 따라 실행부는 처음 수락한 `START` 요청 이후의 입력만 적용한다. DTC는 해당 `INITIALIZE`·`START` 완료 응답보다 뒤에 송신된 출력에서 각각 READY·RUNNING을 확인한다. 두 방향의 순번은 서로 비교하지 않는다. 출력 순번만으로 개별 운전 명령의 수락이나 처리 완료를 판정하지 않는다.
+- **길이와 개수** — 수신 측은 완성된 이미지가 `26 + payload_length`바이트이고, 주기 이미지의 블록 수가 `instance_count`와 일치하는지 검증한다. 주기 메시지의 `payload_length`는 이름과 메타데이터를 포함한 인스턴스 블록 합계에 방향별 공통 실행 정보 길이를 한 번 더한 값이다. 세션 및 시뮬레이션 제어 메시지에는 주기 실행 정보를 넣지 않는다.
 - **시간 감시** — Timestamp를 추가하지 않는다. 500 ms 감시를 시작한 뒤 상대 WD가 처음 진행할 때까지는 감시 시작 시각을, 이후에는 마지막 진행을 확인한 로컬 시각을 기준으로 실제 경과 시간을 잰다. 중복·역순·불완전한 이미지와 이전 세션은 제외한다.
 
 ### 메시지 타입
 
-공통 헤더의 `message_type`은 패킷의 용도를 나타낸다. 아래 다섯 메시지는 같은 UDP 통신 경로와 26바이트 공통 헤더를 사용한다.
+공통 헤더의 `message_type`은 패킷의 용도를 나타낸다. 아래 일곱 메시지는 같은 UDP 통신 경로와 26바이트 공통 헤더를 사용한다.
 
 | 코드 | 메시지 타입 | 방향 | 의미 |
 | --- | --- | --- | --- |
-| `0x0001` | `MODEL_INPUTS` | Soft ESC → Omniverse | 전체 동작 모델의 입력 이미지 |
-| `0x0002` | `MODEL_OUTPUTS` | Omniverse → Soft ESC | 전체 동작 모델의 출력 이미지 |
-| `0x0010` | `SESSION_REQ` | Soft ESC → Omniverse | 지정한 Session ID로 통신 세션 수립 요청 |
-| `0x0011` | `SESSION_ESTABLISHED` | Omniverse → Soft ESC | 요청 수락, 구성 검증 및 모델 데이터 교환 준비 완료 |
-| `0x0012` | `SESSION_REJECTED` | Omniverse → Soft ESC | 세션 수립 거부 |
+| `0x0001` | `MODEL_INPUTS` | DTC → Omniverse | 전체 동작 모델의 입력 이미지 |
+| `0x0002` | `MODEL_OUTPUTS` | Omniverse → DTC | 전체 동작 모델의 출력 이미지 |
+| `0x0010` | `SESSION_REQ` | DTC → Omniverse | 지정한 Session ID로 통신 세션 수립 요청 |
+| `0x0011` | `SESSION_ESTABLISHED` | Omniverse → DTC | 요청 수락, 구성 검증 및 모델 데이터 교환 준비 완료 |
+| `0x0012` | `SESSION_REJECTED` | Omniverse → DTC | 세션 수립 거부 |
+| `0x0020` | `SIMULATION_CONTROL_REQ` | DTC → Omniverse | 성능 측정·운전 초기화·시뮬레이션 실행 개시 요청 |
+| `0x0021` | `SIMULATION_CONTROL_RES` | Omniverse → DTC | 접수·완료·실패·거부 및 결과 반환 |
+
+시뮬레이션 제어는 [RF-026](../RF/RF-026-external-model-communication.md)의 별도 요청·응답 규격을 따른다. 요청과 모든 응답은 같은 `transaction_id`(UInt32)와 `command`를 사용한다. 동일 세션에서 같은 작업을 재요청하면 기존 처리 상태 또는 결과를 반환하고 다시 실행하지 않는다. 제어 메시지의 재시도와 주기 이미지의 최신값 처리를 구분한다. 측정·초기화 중에도 주기 통신과 WD를 유지하고 일반 운전 지령의 모델 적용을 차단한다.
+
+제어 명령은 `BENCHMARK`(0x0001), `INITIALIZE`(0x0002), `START`(0x0003)다. 신규 기동 시 측정을 생략해도 운전 초기화를 거친다. DTC는 초기화 완료와 해당 `READY` 피드백을 모두 확인한 뒤 `START`를 요청한다. 실행부는 `READY`에서 명시적 `START`로만 `RUNNING`에 진입하며 `FAULT`에서는 실행 개시를 거부한다. 이전 미처리 목표를 폐기하고 첫 Step 전에 완료 응답과 `RUNNING`을 보고한다. DTC는 둘을 모두 확인한 뒤 운전용 목표 Step을 진행한다. 축 Enable은 별도 CiA 402 절차를 따른다.
 
 ### 세션 메시지 페이로드와 모델 일치 범위
 
-**Soft ESC가 요청한 인스턴스 전체를 검증한다(방안 B).** Omniverse는 각 요청 이름에 대응하는 인스턴스를 찾아 인터페이스 종류와 방향별 데이터 길이를 대조한다. 요청 목록 내 이름은 고유해야 한다. 요청한 대상 중 하나라도 없거나 계약이 다르면 세션 전체를 거부한다. 구성은 일치하고 필수 모델이 아직 준비 중이면 준비를 기다린다.
+**DTC가 요청한 인스턴스 전체를 검증한다(방안 B).** Omniverse는 각 요청 이름에 대응하는 인스턴스를 찾아 인터페이스 종류와 방향별 데이터 길이를 대조한다. 요청 목록 내 이름은 고유해야 한다. 요청한 대상 중 하나라도 없거나 계약이 다르면 세션 전체를 거부한다. 구성은 일치하고 필수 모델이 아직 준비 중이면 준비를 기다린다.
 
-Omniverse에만 있는 모델은 연결 조건이나 해당 세션의 주기 이미지에 포함하지 않는다. 예를 들어 Soft ESC가 가상축 3개와 실린더 2개를 요청했다면 Omniverse에 별도 컨베이어와 센서가 있어도 이 5개만 일치하면 된다. 요청한 실린더 하나가 없으면 `INSTANCE_NOT_FOUND`로 거부한다.
+Omniverse에만 있는 모델은 연결 조건이나 해당 세션의 주기 이미지에 포함하지 않는다. 예를 들어 DTC가 가상축 3개와 실린더 2개를 요청했다면 Omniverse에 별도 컨베이어와 센서가 있어도 이 5개만 일치하면 된다. 요청한 실린더 하나가 없으면 `INSTANCE_NOT_FOUND`로 거부한다.
 
 #### SESSION_REQ (0x0010)
 
@@ -208,8 +237,8 @@ Omniverse에만 있는 모델은 연결 조건이나 해당 세션의 주기 이
 | 1 | `name_length` | UInt8 | 1 | 이름 길이 N (1~64) |
 | 2 | `instance_name` | ASCII | N | 사전 정의한 인스턴스 이름 |
 | 3 | `interface_type` | UInt16 | 2 | 표준 입출력 계약 코드 |
-| 4 | `input_length` | UInt16 | 2 | Soft ESC → Omniverse 모델 입력 데이터 길이 |
-| 5 | `output_length` | UInt16 | 2 | Omniverse → Soft ESC 모델 출력 데이터 길이 |
+| 4 | `input_length` | UInt16 | 2 | DTC → Omniverse 모델 입력 데이터 길이 |
+| 5 | `output_length` | UInt16 | 2 | Omniverse → DTC 모델 출력 데이터 길이 |
 
 두 길이는 각 방향의 주기 블록에서 `data`만 센다. 인스턴스 설명 하나는 `7 + N`바이트이며 `payload_length`는 모든 설명 길이의 합이다. 이름·종류·길이 정보만 전달하므로 입력과 출력 데이터 자체의 길이를 요청 크기에 더하지 않는다.
 
@@ -222,7 +251,7 @@ Omniverse에만 있는 모델은 연결 조건이나 해당 세션의 주기 이
 
 #### SESSION_ESTABLISHED (0x0011)
 
-요청의 Session ID를 그대로 반환한다. `instance_count = 0`, `payload_length = 0`이며 공통 헤더 26바이트만 보낸다. Soft ESC는 `READY`에서 첫 유효 `MODEL_OUTPUTS`를 기다린다.
+요청의 Session ID를 그대로 반환한다. `instance_count = 0`, `payload_length = 0`이며 공통 헤더 26바이트만 보낸다. DTC는 `READY`에서 첫 유효 `MODEL_OUTPUTS`를 기다린다.
 
 #### SESSION_REJECTED (0x0012)
 
@@ -246,11 +275,11 @@ Omniverse에만 있는 모델은 연결 조건이나 해당 세션의 주기 이
 | `0x0006` | `DUPLICATE_INSTANCE` | 요청 목록의 인스턴스 이름 중복 |
 | `0x0007` | `SESSION_BUSY` | 기존 활성 세션으로 인해 새 세션을 수락할 수 없음 |
 
-동일한 세션 수립 요청의 재시도는 별도 세션의 경합과 구분한다. 거부 응답의 `instance_count` 값과 특정 인스턴스에 속하지 않는 오류의 이름 표기 규칙은 미정이다.
+동일한 세션 수립 요청의 재시도는 별도 세션의 경합과 구분한다. 거부 응답의 `instance_count`는 0이다. 특정 인스턴스에 속하지 않는 오류는 이름 길이 0으로 반환한다.
 
 ### 인스턴스 블록의 바이너리 형식
 
-양방향 모두 공통 헤더 뒤에 인스턴스별 블록을 연속 배치한다. 매 주기 이름과 데이터를 함께 보낸다. Soft ESC에서 Omniverse로 보낼 때는 표준 입력을, 반대 방향으로 보낼 때는 표준 출력을 `data`에 담는다. 필드 사이에 정렬용 패딩을 넣지 않는다.
+양방향 모두 주기 페이로드 안에 인스턴스별 블록을 연속 배치한다. 매 주기 이름과 데이터를 함께 보낸다. DTC에서 Omniverse로 보낼 때는 표준 입력을, 반대 방향으로 보낼 때는 표준 출력을 `data`에 담는다. 필드 사이에 정렬용 패딩을 넣지 않는다.
 
 | 순서 | 필드 | 자료형 | 바이트 수 | 의미 |
 | ---: | --- | --- | ---: | --- |
@@ -264,12 +293,12 @@ Omniverse에만 있는 모델은 연결 조건이나 해당 세션의 주기 이
 
 블록 시작 위치가 B이면 데이터 시작 위치는 `B + 5 + N`, 다음 블록 시작 위치는 `B + 5 + N + D`다. 예를 들어 `virtual-axis-0`은 이름이 14바이트이므로 데이터는 블록 시작에서 19바이트 뒤에 위치한다. [Drive 표준 변수](ADR-013-drive-model-interface.md)를 패딩 없이 배치하면 입력 블록은 136바이트(19 + 117), 출력 블록은 38바이트(19 + 19)다.
 
-위 DT Demo 예시에서 실린더 블록은 방향별로 각각 14바이트(5 + 7 + 2)다. WD는 헤더에 한 번만 포함하며 `payload_length`에는 포함하지 않는다.
+DT Demo 예시에서 실린더 블록은 방향별로 각각 14바이트(5 + 7 + 2)다. 입력에는 누적 목표 Step 8바이트, 출력에는 완료 Step·누적 실행 시간 16바이트와 시뮬레이션 식별자·상태·오류 코드 12바이트를 합한 28바이트가 이미지당 한 번 포함된다. WD는 공통 헤더에만 포함한다. 공통 실행 정보는 헤더 직후에 두므로 첫 블록은 입력 오프셋 34, 출력 오프셋 54에서 시작한다.
 
-| 메시지 | 페이로드 계산 | 페이로드 (바이트) | 헤더 포함 (바이트) |
-| --- | --- | ---: | ---: |
-| `MODEL_INPUTS` | 3 × 136 + 2 × 14 | 436 | 462 |
-| `MODEL_OUTPUTS` | 3 × 38 + 2 × 14 | 142 | 168 |
+| 메시지 | 인스턴스 블록 합계 | 공통 실행 정보 | 페이로드 (바이트) | 헤더 포함 (바이트) |
+| --- | ---: | ---: | ---: | ---: |
+| `MODEL_INPUTS` | 3 × 136 + 2 × 14 = 436 | 8 | 444 | 470 |
+| `MODEL_OUTPUTS` | 3 × 38 + 2 × 14 = 142 | 28 | 170 | 196 |
 
 ### Interface Type 코드 체계
 
@@ -303,14 +332,14 @@ Omniverse에만 있는 모델은 연결 조건이나 해당 세션의 주기 이
 ### 패킷 구성과 버퍼 갱신
 
 - 한 방향의 이미지에 공통 헤더와 모든 동작 모델 인스턴스의 데이터를 담는다. 같은 이미지의 인스턴스는 Session ID와 Sequence Number를 공유한다.
-- 기본 전송 단위는 이미지 하나당 UDP 데이터그램 하나다. 경로 MTU를 초과할 경우 IP 단편화를 피하도록 송신 측이 이미지를 나눠 보낸다. 분할 기준과 재조립 형식은 별도로 정한다.
+- 기본 전송 단위는 이미지 하나당 UDP 데이터그램 하나다. 경로 MTU를 초과할 경우 IP 단편화를 피하도록 송신 측이 이미지를 나눠 보낸다. [RF-026](../RF/RF-026-external-model-communication.md)의 DTCF 분할·재조립 규칙과 기본 상한 1,200바이트를 적용한다.
 - 수신 측은 동일 이미지의 모든 데이터가 유효할 때만 해당 방향의 버퍼 전체를 갱신한다. 일부만 도착하거나 패킷이 유실되면 기존의 완전한 이미지를 유지한다. 서로 다른 주기·Step의 부분 데이터를 섞지 않는다. 더 최신의 완전한 이미지가 도착하면 누락된 이전 이미지를 기다리지 않는다.
-- 개별 Drive의 Fault는 해당 축 Statusword에 반영한다. 유효한 Fault 피드백도 전체 이미지와 함께 갱신한다. 한 모델의 계산 실패가 다른 장치의 피드백까지 중단시키지 않도록 하는 장애 격리 정책은 별도 검토한다.
+- 개별 Drive의 Fault는 해당 축 Statusword에 반영한다. 유효한 Fault 피드백도 전체 이미지와 함께 갱신한다. 공통 Step을 완료하지 못하면 부분 출력은 게시하지 않고 마지막으로 일관된 완료 Step을 유지한다. 실패를 정상 완료로 보고하거나 일부 모델만 다음 Step으로 진행하지 않는다.
 
 - EtherCAT 응답 경로는 Omniverse의 수신 확인이나 계산 완료를 기다리지 않는다. 이전 명령에 대한 결과가 없어도 다음 주기의 입력 전달을 계속한다.
-- Soft ESC는 방향별로 최신 유효 이미지를 유지한다. 미처리 명령을 쌓거나 명령 이력을 순서대로 재생하지 않는다. 운전 명령 수락, PP Ack 및 목표 도달은 동작 모델이 판단한다. 전송 성공이나 기존 상태의 반복 반환으로 Ack를 만들지 않는다.
+- DTC는 방향별로 최신 유효 이미지를 유지한다. 미처리 명령을 쌓거나 명령 이력을 순서대로 재생하지 않는다. 운전 명령 수락, PP Ack 및 목표 도달은 동작 모델이 판단한다. 전송 성공이나 기존 상태의 반복 반환으로 Ack를 만들지 않는다.
 - 응답 사이에 여러 결과가 도착하면 가장 최근의 유효한 모델 상태를 사용한다. 이전 세션 또는 더 오래된 결과로 상태를 되돌리지 않는다. 지연 중에는 서로 다른 계산 시점의 값들을 섞거나 위치를 임의로 추정하지 않는다.
-- EtherCAT 주기와 Omniverse의 Simulation Step은 독립적이다. Soft ESC는 Time Gear에 맞춰 입력 전송 주기나 운전 지령의 물리량을 바꾸지 않는다.
+- EtherCAT 주기와 Omniverse의 Simulation Step은 독립적이다. DTC는 Time Gear에 맞춰 입력 전송 주기나 운전 지령의 물리량을 바꾸지 않는다.
 
 ### 정상 교환과 지연 예시
 
@@ -328,17 +357,17 @@ Omniverse에만 있는 모델은 연결 조건이나 해당 세션의 주기 이
 
 양방향에서 주기 데이터의 유효성 검사와 WD 갱신을 구분한다. Watchdog 만료 및 재연결 시에는 아래 세션 정책을 적용한다. 이전 세션의 상태를 초기값으로 사용하지 않는다.
 
-양쪽은 최신 유효 이미지로 교환하며 Omniverse가 모든 입력을 FIFO로 처리할 필요는 없다. Soft ESC의 CiA 402 공통 어댑터만 [ADR-013](ADR-013-drive-model-interface.md)에 따라 축별 Fault Reset B7과 Homing Referenced B15의 유지 시간을 보완한다. 통신 모듈은 이 비트들을 해석하지 않는다. Remote I/O의 순간 펄스와 모든 중간 지령의 관측은 보장하지 않는다. Remote I/O의 내부 계산 주기는 별도로 정한다.
+양쪽은 최신 유효 이미지로 교환하며 Omniverse가 모든 입력을 FIFO로 처리할 필요는 없다. [ADR-013](ADR-013-drive-model-interface.md)에 따라 DTC의 공통 어댑터가 축별 B7·B15의 유지 시간을 보완하고 Omniverse 실행부가 Step 경계에서 필수 전이의 관측을 보장한다. 통신 모듈은 이 비트들을 해석하지 않는다. Remote I/O의 순간 펄스와 모든 중간 지령의 관측은 보장하지 않는다. Remote I/O에도 공통 2 ms Step을 적용한다.
 
 ## 통신 세션 초기화 및 재연결
 
-### Soft ESC의 내부 통신 상태
+### DTC의 내부 통신 상태
 
 통신 상태는 패킷의 메시지 타입, EtherCAT AL 상태, 축의 CiA 402 상태와 독립적으로 관리한다.
 
 | 상태 | 의미 | 전이 조건 |
 | --- | --- | --- |
-| `DISCONNECTED` | 유효한 세션 없음 | Soft ESC가 새 Session ID를 생성하고 세션 수립을 시작하면 `INITIALIZING` |
+| `DISCONNECTED` | 유효한 세션 없음 | DTC가 새 Session ID를 생성하고 세션 수립을 시작하면 `INITIALIZING` |
 | `INITIALIZING` | 요청 및 모델 구성 확인 중 | 현재 요청의 `SESSION_ESTABLISHED` 수신 시 `READY`, `SESSION_REJECTED` 수신 시 `FAULT` |
 | `READY` | 세션 수립 완료, 최초 유효 피드백 대기 | 현재 세션의 완전하고 유효한 첫 `MODEL_OUTPUTS` 수신 시 `ACTIVE`, 최초 출력 대기 만료 시 `FAULT` |
 | `ACTIVE` | 정상 주기 데이터 교환 | 일시적인 유실에는 직전 유효 출력을 유지하며 Watchdog 만료 시 `FAULT` |
@@ -348,8 +377,8 @@ Omniverse에만 있는 모델은 연결 조건이나 해당 세션의 주기 이
 
 ### 세션 수립 절차
 
-1. 두 프로그램의 실행 순서는 자유롭다. Omniverse는 요청을 기다리고 Soft ESC가 `SESSION_REQ`를 보낸다. 응답이 없으면 같은 수립 요청을 일정 간격으로 재시도한다. 주기 데이터는 재전송하지 않는다.
-2. Omniverse는 프로토콜 버전과 요청한 인스턴스 전체의 이름·중복 여부, 인터페이스 종류 및 입력·출력 길이를 검증한다. Omniverse에만 있는 추가 모델은 제외한다. 구성이 맞지 않으면 `SESSION_REJECTED`로 응답한다. Soft ESC는 진단을 기록하고 운전을 차단한다.
+1. 두 프로그램의 실행 순서는 자유롭다. Omniverse는 요청을 기다리고 DTC가 `SESSION_REQ`를 보낸다. 응답이 없으면 같은 수립 요청을 일정 간격으로 재시도한다. 주기 데이터는 재전송하지 않는다.
+2. Omniverse는 프로토콜 버전과 요청한 인스턴스 전체의 이름·중복 여부, 인터페이스 종류 및 입력·출력 길이를 검증한다. Omniverse에만 있는 추가 모델은 제외한다. 구성이 맞지 않으면 `SESSION_REJECTED`로 응답한다. DTC는 진단을 기록하고 운전을 차단한다.
 3. 구성이 일치하면 필수 모델의 준비를 기다린다. 인스턴스 매핑과 버퍼 준비까지 끝나면 요청의 Session ID로 `SESSION_ESTABLISHED`를 반환한다. 응답 유실로 같은 요청을 다시 받아도 모델을 중복 초기화하지 않는다.
 
 ### 세션 경합과 지연 요청
@@ -363,23 +392,23 @@ Omniverse는 세션을 해제한 시점부터 실제 시간 **10초** 동안 종
 | 없음 | 신규 ID | 구성 검증 후 수립 절차를 진행한다. |
 | 있음 | 같은 ID, 같은 구성 | `SESSION_ESTABLISHED`를 다시 보낸다. 모델, 최초 대기 시간과 WD 상태를 유지한다. |
 | 있음 | 같은 ID, 다른 구성 | 변경 요청을 거부하고 기존 구성을 유지한다. |
-| 있음 | 다른 ID | `SESSION_BUSY`로 거부한다. Soft ESC는 기존 재연결 간격에 따라 재시도한다. |
+| 있음 | 다른 ID | `SESSION_BUSY`로 거부한다. DTC는 기존 재연결 간격에 따라 재시도한다. |
 
 구성 비교에는 요청한 인스턴스의 이름과 순서, 인터페이스 종류, 양방향 데이터 길이를 사용한다. 재전송에 따른 송신 순번 차이는 구성 변경으로 보지 않는다.
 
 ### 최초 데이터 교환 — Omniverse 출력 우선 (방안 B)
 
-최초 연결과 재연결에서 같은 순서를 적용한다. **Soft ESC는 현재 세션의 첫 유효 출력을 확인하기 전까지 `MODEL_INPUTS`를 보내지 않는다.** 이 규칙은 외부 동작 모델 통신에 적용한다. EtherCAT 프레임 응답은 모델 출력을 기다리지 않는다.
+최초 연결과 재연결에서 같은 순서를 적용한다. **DTC는 현재 세션의 첫 유효 출력을 확인하기 전까지 `MODEL_INPUTS`를 보내지 않는다.** 이 규칙은 외부 동작 모델 통신에 적용한다. EtherCAT 프레임 응답은 모델 출력을 기다리지 않는다.
 
 | 순서 | 통신 방향·메시지 | 처리 |
 | --- | --- | --- |
-| 1 | Soft ESC → Omniverse · `SESSION_REQ` | 요청 대상의 이름과 입출력 계약을 전달한다. 운전 지령은 포함하지 않는다. |
-| 2 | Omniverse → Soft ESC · `SESSION_ESTABLISHED` | Omniverse는 성공 응답을 처음 송신할 때 첫 입력 대기를 시작한다. Soft ESC는 해당 응답을 처음 수락할 때 `READY`로 전환하고 첫 출력 대기를 시작한다. 각자 5,000 ms를 적용한다. |
-| 3 | Omniverse → Soft ESC · `MODEL_OUTPUTS` | Omniverse는 첫 입력을 기다리지 않고 현재 모델 상태를 완전한 출력 이미지로 주기 송신한다. 첫 유효 입력 전에는 WD를 0으로 유지한다. |
-| 4 | Soft ESC 내부 처리 | 현재 세션의 첫 유효 출력 전체를 검증하고 상태를 확인해 장치별 정책에 따라 OD에 반영한다. `ACTIVE`로 전환해 최초 출력 대기를 종료한다. |
-| 5 | Soft ESC → Omniverse · `MODEL_INPUTS` | Soft ESC가 첫 입력(WD 1)을 송신하면서 반환 WD 감시를 시작한다. |
+| 1 | DTC → Omniverse · `SESSION_REQ` | 요청 대상의 이름과 입출력 계약을 전달한다. 운전 지령은 포함하지 않는다. |
+| 2 | Omniverse → DTC · `SESSION_ESTABLISHED` | Omniverse는 성공 응답을 처음 송신할 때 첫 입력 대기를 시작한다. DTC는 해당 응답을 처음 수락할 때 `READY`로 전환하고 첫 출력 대기를 시작한다. 각자 5,000 ms를 적용한다. |
+| 3 | Omniverse → DTC · `MODEL_OUTPUTS` | Omniverse는 첫 입력을 기다리지 않고 현재 모델 상태를 완전한 출력 이미지로 주기 송신한다. 첫 유효 입력 전에는 WD를 0으로 유지한다. |
+| 4 | DTC 내부 처리 | 현재 세션의 첫 유효 출력 전체를 검증하고 상태를 확인해 장치별 정책에 따라 OD에 반영한다. `ACTIVE`로 전환해 최초 출력 대기를 종료한다. |
+| 5 | DTC → Omniverse · `MODEL_INPUTS` | DTC가 첫 입력(WD 1)을 송신하면서 반환 WD 감시를 시작한다. |
 | 6 | Omniverse 내부 처리 | 첫 유효 입력을 수락하면서 최초 입력 대기를 종료하고 입력 WD 감시를 시작한다. |
-| 7 | Omniverse → Soft ESC · `MODEL_OUTPUTS` | WD 1이 마지막 유효 입력이면 WD 2를 반환한다. Soft ESC는 반환 WD의 진행을 확인하면 감시 기준 시각을 갱신한다. |
+| 7 | Omniverse → DTC · `MODEL_OUTPUTS` | WD 1이 마지막 유효 입력이면 WD 2를 반환한다. DTC는 반환 WD의 진행을 확인하면 감시 기준 시각을 갱신한다. |
 
 - `READY`에서는 임의 초기값이나 이전 세션의 입력 이미지를 보내지 않는다. 최초 출력이 유실되면 이후 도착한 유효한 새 출력으로 진행한다. 같은 세션의 수립 성공 응답을 중복 수신해도 대기 시간을 연장하지 않는다.
 - 첫 유효 출력은 현재 Session ID와 일치하고 요청한 인스턴스 전체의 이름·종류·길이·배치 검증을 통과해야 한다. 이전 세션 데이터나 불완전한 이미지는 `ACTIVE` 전환 조건을 충족하지 않는다. 기본 5,000 ms 안에 유효 출력이 없으면 세션을 무효화하고 재연결한다.
@@ -387,12 +416,17 @@ Omniverse는 세션을 해제한 시점부터 실제 시간 **10초** 동안 종
 
 ### 장애 및 재연결
 
-- Watchdog이 만료되면 기존 세션을 무효화한다. 네트워크 복구 또는 상대 재시작 후 Soft ESC가 새 Session ID로 자동 재연결을 시도하고 구성과 첫 피드백을 다시 검증한다. Soft ESC 자체가 재시작할 때도 새 ID를 사용한다.
+- Watchdog이 만료되면 기존 세션을 무효화한다. 네트워크 복구 또는 상대 재시작 후 DTC가 새 Session ID로 자동 재연결을 시도하고 구성과 첫 피드백을 다시 검증한다. DTC 자체가 재시작할 때도 새 ID를 사용한다.
 - 지연된 이전 요청으로 활성 세션을 교체하지 않는다. 이전 세션의 응답, 명령, 버퍼와 오프셋을 재사용하지 않는다. 중복된 성공 응답만으로 이미 진행 중인 세션을 초기화하지 않는다.
 - 통신 세션과 동작 모델의 생명주기를 분리한다. 단순 통신 단절·재연결로 FMU를 재생성하지 않는다. 모델이 유지된 경우 Omniverse에서 현재 상태를 다시 받아 확인한다. 모델이 재생성된 경우 별도 상태 재동기화가 필요하다.
 - 통신은 자동 복구한다. 가상축의 장애 전 운전은 자동 재개하지 않는다. 사용자가 복구 상태를 확인하고 필요한 Enable과 새 운전 명령을 명시적으로 내려야 한다. Remote I/O는 아래 최신 출력 즉시 적용 원칙을 따른다. 기존 [장애 복구 설계](ADR-008-diagnostic-fault.md)의 축 Fault Reset과 통신 재연결을 구분한다.
 
-Soft ESC의 재동기화 세부 절차는 후속 결정 사항이다. Omniverse 자체의 장애 시 동작은 별도 책임이다.
+**DTC가 Benchmark 실행 여부를 판단한다.** DTC의 Simulation Time Manager는 설정을 해석한 가상장치 구성과 마지막으로 성공한 측정에 사용한 구성을 비교한다. 가상축·I/O 장치의 종류와 수량, 동작 모델과 인스턴스 이름, 모듈 구성 및 채널 연결을 기준으로 삼는다. 구성과 측정 결과·최대 지원 배율은 DTC에서 함께 보존한다. 이 비교를 위해 외부 실행부에 `model_config_id`를 요구하거나 세션 수립 패킷을 변경하지 않는다.
+
+- **자동 측정** — 최초 측정과 DTC의 장치 구성 변경 시에만 요청한다. 동일 구성으로 통신 재연결, DTC·외부 실행부 재기동 또는 모델 재생성 시 기존 유효 결과를 재사용한다. 에뮬레이터와 실제 Omniverse의 측정 결과는 분리한다.
+- **수동 재실행** — DTC 설정이 같아도 사용자가 명시적으로 재측정을 요청할 수 있다. 외부 FMU를 같은 이름으로 교체하거나 실행 PC를 변경한 경우가 대표적이다. DTC는 새 측정과 운전 초기화 절차를 수행하고 성공한 결과로 저장된 상한을 갱신한다. 재측정은 운전 배율 변경이나 운전 재개를 지시하지 않는다.
+
+`session_id`는 통신 세션, `simulation_id`는 실행 환경을 식별한다. 어느 ID의 변경도 그 자체로 모델 구성 변경을 뜻하지 않는다. 재측정을 생략해도 현재 모델 상태와 완료 Step을 확인하고 시간 기준점을 맞춘다. 단절 시간과 미처리 목표는 재생하지 않는다. 유효성을 확인할 수 없는 결과로 운전을 허용하지 않는다. 저장 형식, 결과 유실 처리 및 재동기화 절차는 미정이다.
 
 ### 양측의 최초 데이터 대기와 Watchdog 시작 시점
 
@@ -400,20 +434,20 @@ Soft ESC의 재동기화 세부 절차는 후속 결정 사항이다. Omniverse 
 
 | 감시 주체 | 대상 | 시작 시점 | 기본값 | 만료 시 처리 |
 | --- | --- | --- | ---: | --- |
-| Soft ESC | 첫 출력 대기 | 현재 세션의 `SESSION_ESTABLISHED` 최초 수락 | 5,000 ms | 첫 유효 `MODEL_OUTPUTS`가 없으면 세션을 폐기하고 재연결한다. |
+| DTC | 첫 출력 대기 | 현재 세션의 `SESSION_ESTABLISHED` 최초 수락 | 5,000 ms | 첫 유효 `MODEL_OUTPUTS`가 없으면 세션을 폐기하고 재연결한다. |
 | Omniverse | 첫 입력 대기 | 현재 세션의 `SESSION_ESTABLISHED` 최초 송신 | 5,000 ms | 첫 유효 `MODEL_INPUTS`가 없으면 주기 출력을 중단하고 세션을 해제해 새 요청을 받을 수 있게 한다. |
-| Soft ESC | 반환 WD | 첫 `MODEL_INPUTS` 송신 | 500 ms | 반환 WD가 진행하지 않으면 `FAULT`로 전환해 세션을 무효화하고 주기 송신을 중단한다. 장치별 장애 정책을 적용한다. |
+| DTC | 반환 WD | 첫 `MODEL_INPUTS` 송신 | 500 ms | 반환 WD가 진행하지 않으면 `FAULT`로 전환해 세션을 무효화하고 주기 송신을 중단한다. 장치별 장애 정책을 적용한다. |
 | Omniverse | 입력 WD | 첫 유효 `MODEL_INPUTS` 수신 | 500 ms | 입력 WD가 진행하지 않으면 세션을 무효화하고 주기 송신을 중단한다. |
 
-- Soft ESC는 첫 유효 출력 수락 시 출력 대기를 끝낸다. 이때 받은 WD 0은 초기 피드백이다. 첫 입력 송신 후 반환 WD가 계속 0이면 출력 순번이 증가해도 500 ms 감시가 만료된다. Soft ESC가 다음 입력을 송신해도 감시 시각은 갱신되지 않는다.
+- DTC는 첫 유효 출력 수락 시 출력 대기를 끝낸다. 이때 받은 WD 0은 초기 피드백이다. 첫 입력 송신 후 반환 WD가 계속 0이면 출력 순번이 증가해도 500 ms 감시가 만료된다. DTC가 다음 입력을 송신해도 감시 시각은 갱신되지 않는다.
 - 첫 입력 패킷이 유실되면 Omniverse는 이후 도착한 첫 유효 입력으로 감시를 시작한다. 특정 WD 값(1 또는 2)의 도착을 기다리지 않는다. 두 방향의 송신은 서로의 응답을 기다리지 않는다.
 - 같은 세션의 수립 요청 재시도·성공 응답 재송신은 최초 대기나 WD 감시를 다시 시작하지 않는다. 이전 세션의 데이터, 중복·역순·불완전한 이미지는 대기 종료나 WD 갱신의 근거가 되지 않는다.
 
-#### Soft ESC의 요청과 재연결
+#### DTC의 요청과 재연결
 
 | 상태·상황 | 기준 시점 | 기본값 | 처리 |
 | --- | --- | ---: | --- |
-| `INITIALIZING`에서 응답 없음 | 직전 `SESSION_REQ` 송신 | 1,000 ms | 현재 Session ID로 요청을 반복한다. 성공 응답을 수락하기 전에는 Soft ESC의 첫 출력 대기 시간이 흐르지 않는다. |
+| `INITIALIZING`에서 응답 없음 | 직전 `SESSION_REQ` 송신 | 1,000 ms | 현재 Session ID로 요청을 반복한다. 성공 응답을 수락하기 전에는 DTC의 첫 출력 대기 시간이 흐르지 않는다. |
 | 자동 재연결 | 재시도 가능한 장애 발생 | 1,000 ms | 새 Session ID로 수립을 다시 시도한다. 응답이 없는 동안은 동일 요청의 재시도 규칙을 따른다. |
 
 #### 자동 재시도 범위
@@ -440,15 +474,15 @@ DEVICE_SIMULATOR_MODEL_INITIAL_TIMEOUT_MS=5000
 DEVICE_SIMULATOR_MODEL_RETRY_INTERVAL_MS=1000
 ```
 
-주소와 포트는 예시다. Soft ESC의 `DEVICE_SIMULATOR_MODEL_INITIAL_TIMEOUT_MS`는 첫 출력 대기, `DEVICE_SIMULATOR_MODEL_WATCHDOG_MS`는 첫 입력 송신 이후 반환 WD 감시에 사용한다. `DEVICE_SIMULATOR_MODEL_RETRY_INTERVAL_MS`를 최초 요청 재시도와 장애 후 재연결에 공통으로 사용한다. 기존 `DEVICE_SIMULATOR_MODEL_TIMEOUT_MS`는 로컬 Model Host의 IPC 시간 제한이며 M3 UDP Watchdog과 독립적이다. 위 설정은 M3 설계에 해당하며 현행 운영 설정에는 적용하지 않았다.
+주소와 포트는 예시다. DTC의 `DEVICE_SIMULATOR_MODEL_INITIAL_TIMEOUT_MS`는 첫 출력 대기, `DEVICE_SIMULATOR_MODEL_WATCHDOG_MS`는 첫 입력 송신 이후 반환 WD 감시에 사용한다. `DEVICE_SIMULATOR_MODEL_RETRY_INTERVAL_MS`를 최초 요청 재시도와 장애 후 재연결에 공통으로 사용한다. 기존 `DEVICE_SIMULATOR_MODEL_TIMEOUT_MS`는 로컬 Model Host의 IPC 시간 제한이며 M3 UDP Watchdog과 독립적이다. 위 설정은 M3 설계에 해당하며 현행 운영 설정에는 적용하지 않았다.
 
-## Soft ESC의 Watchdog 만료와 장치별 복구
+## DTC의 Watchdog 만료와 장치별 복구
 
-**통신 복구 후 가상축은 Fault를 유지하고, Remote I/O는 최신 유효 DO·AO를 즉시 적용한다.** 이 결정은 Soft ESC가 수신하는 `MODEL_OUTPUTS`와 해당 세션의 가상장치에 적용한다. Omniverse 내부의 장애 처리와 실제 장비의 운전 정책은 범위에서 제외한다.
+**통신 복구 후 가상축은 Fault를 유지하고, Remote I/O는 최신 유효 DO·AO를 즉시 적용한다.** 이 결정은 DTC가 수신하는 `MODEL_OUTPUTS`와 해당 세션의 가상장치에 적용한다. Omniverse 실행부의 축 운전 취소 및 재개 차단은 양측 공통 계약이다. Omniverse 내부 구현 방식과 실제 장비의 운전 정책은 각 담당 시스템에서 정한다.
 
 ### 감시와 만료
 
-- 정상 교환 중 Soft ESC는 새 유효 출력의 반환 WD를 감시한다. 출력 순번만 증가하고 반환 WD가 정체돼도 Timeout을 검출한다.
+- 정상 교환 중 DTC는 새 유효 출력의 반환 WD를 감시한다. 출력 순번만 증가하고 반환 WD가 정체돼도 Timeout을 검출한다.
 - 만료 전의 일시적 누락은 직전 유효 출력 전체를 유지한다. 만료 시 통신 상태를 `FAULT`로 전환하고 기존 세션을 무효화한다. 해당 세션의 모든 가상장치를 대상으로 내부 Diagnostic에 원인과 피드백 무효 상태를 기록한다.
 - EtherCAT 통신 자체가 정상이라면 Slave 실행과 기존 AL 상태, PDO·SDO 응답 및 정상 WKC를 유지한다. WKC가 정상이어도 모델 피드백이 유효하다는 보장은 없다.
 - 새 Session ID로 자동 재연결하고 구성을 재검증한다. `SESSION_ESTABLISHED` 수신만으로 복구하지 않는다. 새 세션의 첫 유효 `MODEL_OUTPUTS`를 확인해 `ACTIVE`로 전환한 뒤 아래 장치별 정책을 적용한다. 장애 중 받은 명령을 순서대로 재생하지 않는다.
@@ -457,17 +491,17 @@ DEVICE_SIMULATOR_MODEL_RETRY_INTERVAL_MS=1000
 
 | 항목 | Watchdog 만료 후 처리 |
 | --- | --- |
-| Controlword, Mode Request, Target Position, Target Velocity | EtherCAT 수신은 유지하고 기존 세션의 모델 입력 송신을 중단한다. 이미 수락한 운전의 취소는 동작 모델 측에서 처리한다. |
-| Statusword (0x6041) | Soft ESC가 통신 장애에 따른 Fault를 합성한다. PDO와 SDO가 같은 상태를 반환한다. |
+| Controlword, Mode Request, Target Position, Target Velocity | EtherCAT 수신은 유지하고 기존 세션의 모델 입력 송신을 중단한다. 이미 수락한 운전은 Omniverse 실행부가 FMU 또는 Wrapper를 통해 취소한다. |
+| Statusword (0x6041) | DTC가 통신 장애에 따른 Fault를 합성한다. PDO와 SDO가 같은 상태를 반환한다. |
 | Mode Display, Actual Position, Actual Velocity | 마지막 유효 관측값을 보관한다. 속도를 임의로 0으로 만들지 않는다. 보관값으로 현재 위치나 정지 여부를 확정할 수 없다. |
-| SDO | Identity, PDO 매핑, Soft ESC가 관리하는 파라미터와 Statusword를 읽을 수 있다. 모델 실시간 조회나 적용이 필요한 요청은 SDO Abort로 처리한다. |
+| SDO | Identity, PDO 매핑, DTC가 관리하는 파라미터와 Statusword를 읽을 수 있다. 모델 실시간 조회나 적용이 필요한 요청은 SDO Abort로 처리한다. |
 | Fault Reset | 장애 중에는 해제하지 않는다. B7 유지 상태와 대기 요청을 폐기한다. 장애 중 받은 Reset을 복구 시 재생하지 않는다. |
 
 Statusword의 드라이브 상태를 Fault로 변경하고 B10 Target Reached와 B12 Set-point Acknowledge를 해제한다. B7 Warning, B8 Moving, B11 Internal Limit Active, B15 Referenced는 마지막 유효 상태를 유지한다. B8과 B15도 장애 직전의 값이다. F-KR 상태 표현에서는 `(SW & 0x006F) == 0x0008`이어야 하며 B10과 B12는 모두 0이어야 한다.
 
 기존 RF-018의 로컬 Host 장애 처리식 `(SW & ~0x106F) | 0x0008`은 B10을 유지한다. M3 구현에서는 B10까지 명시적으로 지우도록 검증한다. 이 차이는 기존 시험의 완료 판정에 영향을 주지 않는다.
 
-복구 후 현재 모델의 위치·상태를 다시 확인한다. 통신이 정상화되어도 축의 합성 Fault를 자동 해제하지 않는다. 모델이 재생성되면 별도 상태 재동기화를 거친다. 복구 조건을 만족한 뒤 사용자가 새 Fault Reset, Switched On 준비, 명시적 Servo On, 새 운전 명령 순서로 재개한다. 통신 장애만 해소됐다는 이유로 모델 자체 Fault를 지우지 않는다. 새 세션의 `ACTIVE`부터 가상축 입력도 최신 OD에 따라 전송한다. 복구를 위해 Soft ESC가 임의의 Disable, 모드 전환, 목표 위치·속도를 만들어 보내지 않는다. 장애 이후 동작 모델 측에서 기존 운전 취소와 새 Reset 전 운전 명령 무시를 보장해야 한다. Soft ESC의 합성 Fault만으로는 이를 보장할 수 없다. 구체적인 모델 측 구현과 재동기화는 별도 검토한다.
+복구 후 현재 모델의 위치·상태를 다시 확인한다. 통신이 정상화되어도 축의 합성 Fault를 자동 해제하지 않는다. 모델이 재생성되면 별도 상태 재동기화를 거친다. 복구 조건을 만족한 뒤 사용자가 새 Fault Reset, Switched On 준비, 명시적 Servo On, 새 운전 명령 순서로 재개한다. 통신 장애만 해소됐다는 이유로 모델 자체 Fault를 지우지 않는다. 새 세션의 `ACTIVE`부터 가상축 입력도 최신 OD에 따라 전송한다. 복구를 위해 DTC가 임의의 Disable, 모드 전환, 목표 위치·속도를 만들어 보내지 않는다. Omniverse 실행부는 이미 수락한 이동을 취소하고, 연결 복구 후에도 남아 있는 Enable·목표값이나 진행 중이던 궤적만으로 축이 움직이지 않도록 한다. 기존 운전의 취소를 확인하지 못하면 운전 재개를 허용하지 않는다. 통신 장애를 감지한 쪽과 상대가 모두 이 조건을 지키도록 단방향 단절도 검증한다. 이 축별 차단은 아래 Remote I/O의 통신 복구 정책과 구분한다.
 
 ### Remote I/O
 
@@ -491,15 +525,15 @@ Omniverse와의 UDP 세션이 무효인 동안에는 OFF/0을 포함한 주기 �
 
 - 동일 요청 재전송, 같은 ID의 구성 변경과 다른 ID의 경합을 구분한다. 종료 후 10초 이내의 지연 요청은 폐기하고, 그 사이 다른 ID로 수립한 세션과 타이머가 영향을 받지 않는지 확인한다.
 
-- 다섯 메시지의 헤더 길이 26, WD 오프셋 24와 Little Endian 표현(`0x1234` → `34 12`), 페이로드 시작 오프셋 26, 선언한 길이와 실제 메시지 길이를 대조한다.
-- 첫 출력만 도착하고 첫 입력이 모두 유실되는 경우 Soft ESC는 첫 송신 후 500 ms에, Omniverse는 수립 성공 응답 최초 송신 후 5,000 ms에 각각 만료되는지 확인한다. 첫 입력 한 건만 유실된 경우 다음 유효 입력으로 감시가 시작되는지, 중복 수립 메시지로 타이머가 연장되지 않는지도 확인한다.
+- 일곱 메시지의 헤더 길이 26, WD 오프셋 24와 Little Endian 표현(`0x1234` → `34 12`), 페이로드 시작 오프셋 26, 선언한 길이와 실제 메시지 길이를 대조한다.
+- 첫 출력만 도착하고 첫 입력이 모두 유실되는 경우 DTC는 첫 송신 후 500 ms에, Omniverse는 수립 성공 응답 최초 송신 후 5,000 ms에 각각 만료되는지 확인한다. 첫 입력 한 건만 유실된 경우 다음 유효 입력으로 감시가 시작되는지, 중복 수립 메시지로 타이머가 연장되지 않는지도 확인한다.
 - 초기 출력 0, 첫 입력 1, 해당 입력에 대한 반환 2, 입력 없이 출력 순번만 바뀌는 경우, 누락에 따른 건너뜀, 65535 → 0 순환과 재연결 초기화를 구별한다. 정상 교환에서 Time Gear를 바꿔도 양쪽 모두 실제 경과 시간 500 ms를 기준으로 만료하는지 확인한다.
 
 기존 [RF-013 혼합 Host 장애 시험](../Validation/RF-013-host-recovery-20261126.md)과 [RF-018](../RF/RF-018-diagnostic-fault.md)은 로컬 실행 경로의 근거다. M3의 UDP 재연결과 장치별 복구는 별도 검증 대상이다. 최초 연결과 재연결 모두에서 첫 유효 출력 전에는 입력 전송이 없고 첫 패킷 유실 후에도 다음 유효 출력으로 교환을 시작하는지 확인한다. 양방향 속도 차이, 각 방향의 단절, 입력 정체 중 출력 순번만 증가하는 경우, 세션 무효화 후 주기 송신 중단 및 재연결 시 지령 재생 방지를 확인한다.
 
 ## 단일 축 PP에서의 책임 분담
 
-1. Motion Server가 EtherCAT을 통해 목표 위치, 프로파일 속도·가감속과 Controlword를 전달한다. Soft ESC가 PDO·SDO로 구성된 장치 OD를 읽고 공통 모델 입력으로 변환한다.
+1. Motion Server가 EtherCAT을 통해 목표 위치, 프로파일 속도·가감속과 Controlword를 전달한다. DTC가 PDO·SDO로 구성된 장치 OD를 읽고 공통 모델 입력으로 변환한다.
 2. 동작 모델이 명령 수락 조건과 New Set-point를 확인한다. 수락한 이동에 사용할 목표와 프로파일을 보관하고 시뮬레이션 시간에 따라 운동을 계산한다. OD 쓰기 성공과 드라이브의 이동 수락은 별도 사건이다.
 3. 동작 모델이 수락·운전·도달·Fault 상태와 위치·속도를 반환한다. 공통 어댑터는 이 결과를 출력 버퍼에 반영하고 이후 EtherCAT 주기에서 같은 축의 Statusword, Mode Display, Actual Position, Actual Velocity로 제공한다. Master가 기존 피드백 경로로 완료를 확인한다.
 4. 연결이 끊기거나 모델이 멈추면 EtherCAT 통신 상태와 모델 피드백 유효성을 구분한다. 이전 세션의 결과를 새 피드백으로 적용하지 않는다. 복구 후 중단된 이동을 자동 재개하지 않는다.
@@ -507,10 +541,96 @@ Omniverse와의 UDP 세션이 무효인 동안에는 OFF/0을 포함한 주기 �
 ## 운전 모드와 시간
 
 - **DT Only**에서는 가상장치에, **Sync**에서는 실제·가상 장치 쌍에 동일한 논리 지령을 보낸다. 두 경우 모두 가상축은 독립적으로 동작한다. 실축 위치로 가상축 또는 기구 모델을 덮어쓰거나 Sync 전용 CSP 추종으로 전환하지 않는다.
-- Soft ESC와 동작 모델에는 DT Only / Sync를 전달하지 않는다. PP와 같은 CiA 402 운전 모드는 기존 장치 지령에 포함한다.
-- **Time Gear 설정은 추후 검토한다.** 설정 주체, 전달 경로, 적용 결과 확인 방법과 모드별 배율 정책은 미정이다. Orchestrator와 Omniverse의 직접 연결 여부 및 Soft ESC의 설정 중계 여부도 열어 둔다. 주기 데이터 전송 방식의 결정은 Time Gear 설정 경로를 정하지 않는다.
-- EtherCAT 주기, Watchdog 및 모델 통신 Timeout은 실제 경과 시간을 따른다. Omniverse가 `g = Δt_sim / Δt_wall`에 맞춰 FMU, Wrapper 및 연결된 물리 계산의 시간을 조율한다. 3배속이면 실시간 10 ms 동안 모델 시간 30 ms를 진행하는 것이 목표다. EtherCAT 주기나 전체 Recipe 소요 시간에 같은 비율을 보장하지 않는다.
+- DTC와 동작 모델에는 DT Only / Sync를 전달하지 않는다. PP와 같은 CiA 402 운전 모드는 기존 장치 지령에 포함한다.
+- **DTC가 Time Gearing을 제어한다.** Orchestrator의 요청을 기동 시 확정한 상한과 대조하고 수락한 배율로 누적 목표 Step을 계산한다. Omniverse는 그 목표까지 모델을 실행하고 완료 지점을 보고한다.
+- EtherCAT 주기·DC, Watchdog 및 모델 통신 Timeout은 실제 시간을 따른다. 3배속이면 실시간 10 ms 동안 모델 시간 30 ms를 진행하는 것이 목표다. EtherCAT 주기나 전체 Recipe 소요 시간에 같은 비율을 보장하지 않는다.
 - 충돌 검출·해소와 실제 장비 Fault 표시 정보는 Orchestrator와 Omniverse가 교환한다. 실제 장비의 정지·복구 판단은 상위 제어 경로에 둔다.
+- DT Only / Sync별 배율 허용 정책은 운전 모드를 아는 Orchestrator가 적용한다. DTC는 공통 배율 상한을 검사한다. DT Demo의 Sync 검증은 1배를 기준으로 하고 감속·가속은 가상장치만으로 먼저 검증한다.
+
+### 모든 가상장치가 공유하는 Time Gear
+
+**하나의 DTC가 제공하는 가상축과 가상 Remote I/O 전체에 배율 하나를 적용한다.** Orchestrator는 Motion Server의 기존 EtherCAT SDO 경로로 가상장치 한 곳에만 요청한다. DTC는 공통 요청을 관리하고 Omniverse가 같은 시뮬레이션 시간으로 동작 모델을 실행한다.
+
+- 각 가상장치의 단일 OD에 동일한 DTC 전용 제조사 객체를 노출한다. 장치별 객체는 공통 설정을 참조한다. 가상축만 있거나 가상 CPX만 있어도 같은 방식으로 접근한다.
+- 어느 가상장치에 쓰든 수락한 요청이 전체에 반영된다. 요청 배율, 적용 배율과 적용 상태는 어느 가상장치에서 읽어도 같은 기준을 사용한다. 장치별로 배율을 복제하거나 개별 장치에 순차적으로 쓰지 않는다.
+- SDO 쓰기 성공은 요청 접수를 뜻한다. DTC가 요청을 수락한 뒤에도 Omniverse의 실행 결과를 확인하기 전에는 모델 적용 완료로 보고하지 않는다.
+- 실제 장치와 혼합된 버스에서도 전용 SDO의 대상은 사전에 식별한 가상장치로 한정한다. 기존 CiA 402 및 CPX의 주기 PDO 매핑, 장치별 모델 입출력 변수와 EtherCAT 통신 시간은 유지한다.
+- 예를 들어 최대 4배로 판정된 실행 환경에서 3배로 운전 중 가상축에 5배를 요청하면 SDO Abort로 거부한다. 가상축과 가상 CPX 모두 기존 3배 설정을 유지한다.
+
+### 기동부터 운전까지 — 공통 2 ms Step과 고정 운전 배율
+
+**DTC는 모델 구성별 측정 결과로 최대 지원 배율을 결정한다.** 운전 배율은 명시적 요청으로만 바꾼다. 부하가 변해도 DTC가 운전 중 배율을 낮추거나 다시 높이지 않는다.
+
+1. **측정 요청과 실행** — 자동 측정 조건을 충족하거나 사용자가 수동 재실행을 요청하면 DTC가 운전 전에 측정 조건을 지정해 Benchmark를 요청한다. Omniverse는 DTC 요청에 따라 전체 가상축·Remote I/O의 동작 모델과 연동 물리 계산을 공통 2 ms Step으로 실행하고 측정 결과를 DTC에 반환한다. DTC는 측정 결과에 연산 여유를 반영해 해당 모델 실행 환경의 최대 지원 배율을 결정한다. 이 값은 측정 당시 구성과 부하에 대한 추정치다.
+2. **운전 초기화** — 신규 기동 시 DTC는 측정 여부와 무관하게 운전 초기화를 요청한다. 외부 실행부가 FMU·Wrapper, USD Stage와 PhysX 상태를 포함해 운전 초기 조건을 복원한다. Benchmark의 입력·출력, 경과 시간과 Step 실적이 첫 운전 이미지나 운전용 누적값에 섞이지 않도록 한다. 정상 초기 상태를 확인해야 운전을 허용한다. 통신 상태 `READY` 자체는 운전 준비 완료를 보장하지 않는다.
+3. **배율 설정** — 현재 실행 환경의 최대 지원 배율을 넘는 요청은 SDO Abort로 거부한다. 유효한 요청을 적용한 뒤에는 다음 명시적 변경까지 그 값을 유지한다. 설정 접수, 모델의 실제 진행, 개별 장치의 명령 수락을 구분한다.
+4. **운전 감시** — DTC는 목표와 완료의 차이 및 실효 배율을 감시한다. 일시적인 지연을 허용하되 지정 배율을 지속적으로 달성하지 못하면 공통 Model Execution Fault를 발생시킨다. 부하가 해소돼도 자동으로 해제하거나 운전을 재개하지 않는다.
+
+| 값 | 의미 |
+| --- | --- |
+| Requested Ratio | 마지막으로 수락한 공통 배율 요청 |
+| Available Ratio | 현재 모델 구성의 Benchmark 결과로 결정한 최대 지원 배율 |
+| Applied Ratio | DTC가 누적 목표 Step 계산에 사용하는 운전 배율 |
+| Achieved Ratio | 관측 구간의 완료 Step 증가량 × 2 ms를 같은 구간의 실제 경과 시간으로 나눈 실효 배율 |
+
+#### Step 진행과 공통 실행 정보
+
+아래 정보는 전체 이미지에 방향별로 한 번만 포함한다. `MODEL_INPUTS`는 8바이트, `MODEL_OUTPUTS`는 28바이트를 사용한다. 26바이트 헤더, 두 주기 메시지 타입, 장치별 FMU 변수와 WD는 기존 계약을 유지한다. 각 방향의 필드를 표 순서대로 페이로드 시작 위치부터 연속 배치한다.
+
+| 방향 | 필드 | 형식 | 의미 |
+| --- | --- | --- | --- |
+| DTC → Omniverse | `target_step` | UInt64 · 8바이트 | 공통 기준점부터 진행해야 할 누적 목표 Step |
+| Omniverse → DTC | `completed_step` | UInt64 · 8바이트 | 전체 모델의 일관된 출력이 완성된 누적 Step |
+| Omniverse → DTC | `execution_time_us` | UInt64 · 8바이트 | 전체 모델과 연동 물리 계산을 실행한 누적 경과 시간(µs). 다음 지령 대기 시간은 제외 |
+| Omniverse → DTC | `simulation_id` | UInt64 · 8바이트 | 전체 모델 실행 환경 식별자. 통신만 재연결하면 유지하고 모델 재생성·구성 변경 시 갱신 |
+| Omniverse → DTC | `simulation_status` | UInt16 · 2바이트 | 외부 시뮬레이션 실행 상태 |
+| Omniverse → DTC | `simulation_error_code` | UInt16 · 2바이트 | 공통 실행 장애 원인. 개별 드라이브·채널 진단과 구분 |
+
+**시뮬레이션 실행 상태**는 DTC의 Device Profile Runtime 상태 및 UDP 세션 상태와 독립적이다. 시험용 FMU Runtime Emulator도 같은 코드를 사용한다.
+
+| 값 | `simulation_status` | 의미 |
+| ---: | --- | --- |
+| 0 | `INITIALIZING` | 모델 초기화 중 |
+| 1 | `BENCHMARKING` | 운전 전 성능 측정 중 |
+| 2 | `READY` | 운전 초기화 완료 |
+| 3 | `RUNNING` | 정상 실행 중 |
+| 4 | `FAULT` | 실행부에서 시뮬레이션 실행 장애를 확인함 |
+
+세션의 `READY`는 최초 출력 대기 상태다. 시뮬레이션의 `READY`는 운전 초기화 완료를 나타내며 축 Enable이나 장애 복구를 대신하지 않는다. WD 진행, 모델 계산 완료, 배율 적용 확인과 개별 축의 명령 수락을 각각 판정한다.
+
+`session_id`는 DTC가 생성한 통신 세션을 식별한다. `simulation_id`는 외부 실행부가 관리하며 서로 다른 세션에서도 같은 모델 실행 환경을 식별한다. 실행 환경이 바뀌면 이전 완료 Step·실행 시간과 차분을 구하지 않는다. 같은 ID만으로 Benchmark 결과 유효성 또는 운전 재개를 확정하지 않는다.
+
+같은 실행 기준점에 속하는 유효한 두 실적의 차이로 구간 실행량과 소요 시간을 계산한다. `execution_time_us`는 송신 시각이 아니다. 수신 간격 전체는 실효 배율 산출에 사용하며, 순수 실행 시간만으로 실효 배율을 판정하지 않는다.
+
+1. DTC가 실제 경과 시간에 적용 배율을 곱해 목표 모델 시간을 누적한다. 고정 간격 `h = 0.002 s`로 진행할 수 있는 정수 Step 수를 계산하고 한 Step 미만의 잔여 시간은 다음 계산에 이월한다. 배율을 바꿔도 `h`는 유지한다.
+2. DTC는 같은 실행 기준점에서 계산한 **누적 목표 Step**을 전달한다. 예를 들어 실제 8 ms가 경과하면 1배에서 4 Step, 3배에서 12 Step을 진행하는 것이 목표다. 3배를 유지하면 시작점 0에서 8 ms마다 누적 목표가 12, 24, 36으로 진행한다.
+3. Omniverse는 이미 완료한 지점부터 목표까지 고정 Step을 실행한다. 12까지 완료한 뒤 목표 24를 건너뛰고 36을 받으면 남은 계산은 24회다. 중복 목표로 실행을 반복하지 않는다. 입력은 기존 최신 유효 이미지 정책을 유지하므로 누락된 중간 명령까지 복원되지는 않는다.
+4. Omniverse는 완료 Step, 해당 시점의 일관된 출력과 실행 시간 계측 결과를 반환한다. DTC는 같은 기준점에서 `target_step − completed_step`의 추이를 감시한다. 미실행 Step을 완료로 간주하지 않는다. EtherCAT 응답은 계산 완료를 기다리지 않는다.
+
+#### 실행 지연과 통신 장애의 구분
+
+- 실행부가 공통 Step 실패를 확인하면 통신 가능한 동안 `simulation_status = FAULT`와 `simulation_error_code`로 알린다. 부분 계산 결과를 게시하거나 완료 Step을 증가시키지 않는다. DTC는 WD가 진행 중이어도 실행 장애를 인지한다. 반대로 Step 지연만으로 특정 FMU의 실행 실패를 단정하지 않는다.
+- FMU·Wrapper 실행 실패로 공통 Step이 완료 불가능하거나, 통신이 유효한데도 전체 계산이 지속적으로 뒤처지면 동일한 Simulation Clock을 공유하는 모든 가상장치에 Model Execution Fault를 적용한다. 실제 EtherCAT 통신이 정상이면 Slave와 PDO·SDO 응답, WKC를 유지한다. 가상축은 기존 모델 장애 시의 Fault 표시와 피드백 보존, Remote I/O는 기존 입력 유지 및 CPX 진단 정책을 따른다. 공통 실행 실패와 지속적인 성능 부족은 진단 원인을 구분한다. 개별 드라이브 고장이나 CPX 채널 오류로 보고하지 않는다. 전체 Model Execution Fault가 유지되면 통신 복구만으로 축이나 I/O 계산을 재개하지 않는다.
+- WD 진행이 끊기면 기존 Watchdog 만료 및 재연결 정책을 적용한다. 통신 재연결만으로 기존 Model Execution Fault를 해제하지 않는다.
+
+WD는 실제 시간 기준의 통신 감시용이다. 패킷 수신과 WD 진행, 모델 Step 완료, 개별 운전 명령 수락은 각각 구분한다. 여러 Step 후 반환된 최종 상태만으로 중간 전이를 관측할 수 없으므로 [ADR-013](ADR-013-drive-model-interface.md)의 Fault Reset과 재Homing 조건을 가속 시에도 검증한다.
+
+### Omniverse와 FMU의 호환성 경계
+
+- M3 실행 환경은 Omniverse로 고정한다. 목표는 FMU를 교체하거나 추가할 때 Time Gearing 전용 기능을 각 FMU에 구현할 필요가 없도록 하는 것이다.
+- Omniverse 측 통신부는 USD 속성으로 매핑한 입출력과 [ovFMI 공개 API](https://github.com/NVIDIA-Omniverse/ovfmi/blob/main/docs/api.md)를 사용한다. 실행부가 `step_sync(0.002)`로 동작 모델을 진행하고, 연결된 PhysX 계산 순서와 피드백 시점을 조율한다. ovFMI 자체 수정이나 내부 API 의존은 피한다.
+- 목표·완료 Step은 DTC와 Omniverse 간 실행 제어 정보다. 배율을 Omniverse로 전달하지 않는다. FMU의 입출력에 배율·목표 Step을 추가하지 않으며 제조사별 자료형·기능 차이는 기존 모델 측 Wrapper의 책임으로 유지한다.
+
+**미결 사항**은 OD 주소·자료형, 실행부의 상세 장애 코드표와 배율 적용 확인 절차, 재연결 시 기준점 정렬, 구성·결과 저장 형식과 수동 재실행의 조작 경로, 운전 재초기화 세부 절차, 필수 전이 보존 방식, 지속 지연 판정 기준과 명시적 복구 절차다.
+
+## M3 구현 및 검증 추적
+
+[구현 계획](../project-plan.md)의 선행 관계와 개별 RF의 완료 기준을 따른다. 등록 시점에 구현은 시작하지 않았다.
+
+- [RF-026](../RF/RF-026-external-model-communication.md) 공통 UDP 통신과 [RF-027](../RF/RF-027-fmu-runtime-emulator.md) FMU Runtime Emulator에서 양쪽 계약을 검증한다.
+- [RF-028](../RF/RF-028-device-profile-runtime.md) Device Profile Runtime에서 [RF-029](../RF/RF-029-cia402-drive-common-adapter.md) 드라이브와 [RF-030](../RF/RF-030-remote-io-common-adapter.md) Remote I/O의 공통 어댑터를 연결한다.
+- [RF-031](../RF/RF-031-simulation-time-manager.md)에서 공통 시간 제어를 구현하고 [RF-032](../RF/RF-032-external-model-fault-recovery.md)에서 통신·계산 장애와 장치별 복구를 검증한다.
+- [RF-033](../RF/RF-033-m3-ethercat-integration.md) 에뮬레이터 기반 EtherCAT 통합 시험과 [RF-034](../RF/RF-034-omniverse-runtime-integration.md) 실제 Omniverse 시험은 각각 판정한다.
 
 ## 기존 결정과의 관계
 
@@ -518,7 +638,7 @@ Omniverse와의 UDP 세션이 무효인 동안에는 OFF/0을 포함한 주기 �
 | --- | --- |
 | [ADR-001](ADR-001-system-architecture.md), [ADR-003](ADR-003-model-interface.md) | 가상 장치와 기능 모델의 구성은 유지한다. M3 외부 모델 경로에서는 로컬 Host의 FMU 직접 실행을 외부 실행으로 대체한다. |
 | [ADR-007](ADR-007-cia402-profile-adapters.md) | 모델별 어댑터를 프로파일별 공통 구현으로 대체하고 제조사별 차이를 동작 모델 측으로 옮긴다. |
-| [ADR-009](ADR-009-product-scope-and-boundaries.md) | Soft ESC는 독립 패키지로 유지한다. 외부 모델 통신을 제품 책임에 포함한다. M3에서 모델 계산을 받으려면 연결된 실행 환경이 필요하다. DT Demo 정책 및 특정 렌더러 제어는 외부 책임으로 유지한다. |
+| [ADR-009](ADR-009-product-scope-and-boundaries.md) | DTC는 독립 패키지로 유지한다. 외부 모델 통신을 제품 책임에 포함한다. M3에서 모델 계산을 받으려면 연결된 실행 환경이 필요하다. DT Demo 정책 및 특정 렌더러 제어는 외부 책임으로 유지한다. |
 | [ADR-011](ADR-011-v1-maintenance-policy.md) | 이번 결정은 M3 설계에 적용한다. 기존 릴리즈의 유지보수 방침과 완료된 RF의 판정은 유지한다. |
 
 현행 구현의 근거는 [RF-013](../RF/RF-013-virtual-io.md), [RF-014](../RF/RF-014-dynamic-pdo-mapping.md), [RF-015](../RF/RF-015-axis-model-semantics.md), [RF-017](../RF/RF-017-copley-fmu.md), [RF-018](../RF/RF-018-diagnostic-fault.md), [RF-022](../RF/RF-022-f-kr-cmmt-fmu.md)에 있다. Drive 공통 입출력은 [ADR-013](ADR-013-drive-model-interface.md), 검증 순서는 [프로젝트 계획](../project-plan.md)을 따른다.

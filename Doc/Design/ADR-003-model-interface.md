@@ -6,7 +6,7 @@
 - 구현 상태: 자체 F-KR CMMT·Copley FMI3 Co-Simulation 및 Host 장애 격리 검증 완료. Modular Remote I/O·모델 연결은 RF-013 범위에서 완료했다.
 - 관련: [제품 구조](ADR-001-system-architecture.md), [프로파일/어댑터](ADR-007-cia402-profile-adapters.md)
 
-> **2026-12-18 · [ADR-012](ADR-012-external-model-interface.md)** M3에서는 외부 실행 환경이 FMU를 실행하고 시간을 진행한다. 아래의 Unix Socket IPC와 로컬 라이브러리 호출은 v1.0의 구현이다.
+> **2026-12-21 · [ADR-012](ADR-012-external-model-interface.md)** M3에서는 EtherCAT Slave와 Device Profile Runtime 사이에 내부 IPC를 유지한다. Device Profile Runtime이 UDP로 모델 입출력과 시간 제어 정보를 교환하고 Omniverse가 목표 Step까지 FMU를 실행한다. 아래의 Unix Socket IPC와 로컬 라이브러리 호출은 v1.0의 구현이다.
 
 ## 기능 모델과 동작 모델
 

@@ -6,7 +6,7 @@
 - 관련: [ADR-001](ADR-001-system-architecture.md), [ADR-003](ADR-003-model-interface.md), [ADR-007](ADR-007-cia402-profile-adapters.md)
 - 구현 현황·작업 순서: [프로젝트 계획](../project-plan.md), [RF 목록](../RF/README.md)
 
-> **2026-12-18 · [ADR-012](ADR-012-external-model-interface.md)** M3에서는 외부 모델과의 양방향 통신을 Soft ESC가 담당한다. 특정 DT의 운전 정책과 시뮬레이션 시간 관리는 외부 책임으로 유지한다. 아래의 로컬 독립 실행 조건은 v1.0 기준이다.
+> **2026-12-21 · [ADR-012](ADR-012-external-model-interface.md)** M3부터 제품명은 **Device Twin Coupler(DTC)**다. DTC는 외부 모델과의 양방향 통신, 장치 구성 비교, 자동·수동 성능 측정 요청과 결과에 따른 배율 상한 관리와 누적 목표 Step 계산을 담당한다. Omniverse가 동작 모델을 실행하고 특정 DT의 운전 정책은 상위 애플리케이션에서 결정한다. 아래의 로컬 독립 실행 조건은 v1.0 기준이다.
 
 ## 배경
 
