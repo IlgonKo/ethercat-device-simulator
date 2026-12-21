@@ -1623,3 +1623,9 @@ Halt bit8 거부 예외 제거, FMU 전달 시에만 bit8 마스킹. OD 원본 �
 - [RF-027](RF/RF-027-fmu-runtime-emulator.md)에 모델 구성, FMU별 호환 범위, 대표 동작 Benchmark와 운전용 재생성, 5단계 구현 계획을 기록했다.
 - 기존 Linux FMU 5종을 2 ms 공통 Step으로 실행하고 모의 DTC와 UDP로 연동했다. [검증 기록](Validation/RF-027/2026-12-21-emulator.md)에 설정·단위·시계·재생성·장애 시험 결과와 재현 절차를 남겼다.
 - 운영 컨테이너와 EtherCAT 버스를 변경하지 않았다. 5단계 Docker 통합 검증은 후속 작업이다.
+
+## 2026-12-21 — RF-027 Docker 통합 검증 및 완료
+
+- [RF-027](RF/RF-027-fmu-runtime-emulator.md)의 전용 이미지·Compose·운영 스크립트와 Linux 호스트용 모의 DTC 검증 도구를 추가했다. 로컬 UDP로만 시험했으며 FMU와 모델 설정은 읽기 전용으로 연결했다.
+- [검증 결과](Validation/RF-027/2026-12-21-docker.md) 기준 컨테이너 자동 시험 51건을 통과했다. 혼합 5종의 5분 연속 운전과 1축·3축·혼합·DT Demo 구성의 재기동을 확인했다.
+- 운영 Soft ESC와 Motion Server는 그대로 유지했다. 시험용 컨테이너와 전용 네트워크를 정리했다. 다음 작업은 [RF-028](RF/RF-028-device-profile-runtime.md)이다.

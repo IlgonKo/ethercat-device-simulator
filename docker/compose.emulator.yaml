@@ -1,0 +1,73 @@
+# Pass --project-directory <repo> and the emulator's env file, not the v1 project.
+name: dtc-fmu-emulator
+services:
+  emulator:
+    image: dtc-fmu-runtime-emulator:dev
+    container_name: dtc-fmu-emulator
+    pull_policy: never
+    build:
+      context: .
+      dockerfile: docker/Emulator.Dockerfile
+      network: none
+    init: true
+    restart: "no"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    stop_grace_period: 15s
+    ports:
+      - "${EMULATOR_HOST:-127.0.0.1}:${EMULATOR_PORT:-17027}:17027/udp"
+    environment:
+      EMULATOR_HOST: 0.0.0.0
+      EMULATOR_PORT: "17027"
+      EMULATOR_MODELS: /inputs/models.json
+      EMULATOR_PRESETS: /inputs/presets
+      EMULATOR_IO_PRESETS: /inputs/io
+      EMULATOR_ARTIFACTS: /inputs/fmus
+      TMPDIR: /run/fmu
+    volumes:
+      - type: bind
+        source: ${EMULATOR_MODELS:-emulator/models.json}
+        target: /inputs/models.json
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${EMULATOR_PRESETS:-emulator/model_presets}
+        target: /inputs/presets
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${EMULATOR_IO_PRESETS:-model_presets}
+        target: /inputs/io
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${EMULATOR_ARTIFACTS:-model_artifacts}
+        target: /inputs/fmus
+        read_only: true
+        bind: {create_host_path: false}
+    tmpfs:
+      - /tmp:mode=1777,nosuid,nodev
+      - /run/fmu:mode=0700,uid=65534,gid=65534,exec,nosuid,nodev
+    # Readiness only. The emulator opens its UDP socket after loading all FMUs.
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - |
+          import os, sys
+          address = '00000000:%04X' % int(os.environ['EMULATOR_PORT'])
+          with open('/proc/net/udp') as sockets:
+              next(sockets)
+              sys.exit(not any(line.split()[1] == address for line in sockets))
+      interval: 5s
+      start_interval: 1s
+      start_period: 15s
+      timeout: 3s
+      retries: 3
+    logging:
+      driver: json-file
+      options:
+        max-size: 5m
+        max-file: "2"

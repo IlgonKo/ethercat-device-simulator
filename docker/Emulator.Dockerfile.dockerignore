@@ -1,0 +1,7 @@
+**
+!docker/requirements-fmi.txt
+!docker/wheels/*.whl
+!src/fmu_runtime_emulator/**/*.py
+!src/functional_model/runtime/fmi/*.py
+!src/functional_model/remote_io/adapter/fmi.py
+!src/functional_model/cia402_drive/model_definitions/copley_drive_sim/*.py

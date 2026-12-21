@@ -1,7 +1,7 @@
 # RF-027 — FMU Runtime Emulator
 
-- 현재 상태: **진행 중**
-- 상태 상세: M3 Phase 1 · 1~4단계 구현·검증 완료 · 5단계 Docker 통합 검증 예정
+- 현재 상태: **완료**
+- 상태 상세: M3 Phase 1 · 1~5단계 구현·검증 완료 · 2026-12-21
 - 등록일: 2026-12-21
 - 선행 작업: [RF-026](RF-026-external-model-communication.md)
 - 관련 문서: [ADR-012](../Design/ADR-012-external-model-interface.md) · [M3 구현 계획](../project-plan.md) · [RF 목록](README.md)
@@ -183,7 +183,7 @@ DTC는 `INITIALIZE` 완료 응답과 해당 `READY` 피드백을 모두 확인�
 
 - [x] 모의 DTC에 `DEVICE_SIMULATOR_AXIS_MODELS`가 없는 구성으로 연결한다. 인스턴스별 프리셋·단위·초기 조건과 동일 프리셋의 상태 독립성을 확인하고 기존 v1.0 설정의 로딩을 회귀 시험한다.
 - [x] 통신 모듈이 모델 실행 API에 의존하지 않으며 모의 DTC에서 기존 RF-026 규격으로 세션·제어·주기 교환을 완료한다. 모델별 변환과 FMPy 호출은 각각 Wrapper와 FMI Runner 경계에서 검증한다.
-- [ ] Edge-ubuntu의 독립 컨테이너에서 모의 DTC와 첫 상태 및 실제 FMU 입출력을 교환한다. 시작과 종료를 반복해도 운영 설정·저장소에 영향이 없다.
+- [x] Edge-ubuntu의 독립 컨테이너에서 모의 DTC와 첫 상태 및 실제 FMU 입출력을 교환한다. 시작과 종료를 반복해도 운영 설정·저장소에 영향이 없다.
 - [x] 모의 DTC와 F-KR 두 FMU의 입력명 변환 및 PP를 확인한다. Copley는 직선·회전 PP, Enable·Disable, Fault·Fault Reset, 가감속 제약, B15와 Halt 처리를 검증하고 제한 사항을 기록한다.
 - [x] 복동 실린더의 명령·센서 매핑과 아날로그 지연의 음수·0·양수 및 16 ms 지연을 확인한다.
 - [x] 중복 목표는 재실행하지 않고 건너뛴 목표까지 남은 횟수만 계산한다.
@@ -195,4 +195,6 @@ Windows 노트북의 Linux Docker에서 확인한 5개 FMU 단독 실행은 사�
 
 ## 검증 기록
 
-[2026-12-21 · 1~4단계 검증 기록](../Validation/RF-027/2026-12-21-emulator.md) — Edge-ubuntu에서 Linux FMU 5종과 모의 DTC를 사용했다. 5단계 Docker 통합 검증은 남아 있다.
+[2026-12-21 · 1~4단계 검증 기록](../Validation/RF-027/2026-12-21-emulator.md) — Edge-ubuntu에서 Linux FMU 5종과 모의 DTC를 사용했다.
+
+[2026-12-21 · 5단계 Docker 통합 검증](../Validation/RF-027/2026-12-21-docker.md) — 전용 이미지에서 M3 자동 시험 51건, 구성별 반복 기동 및 실제 UDP 연속 시험을 통과했다. 실행 방법은 [Emulator 안내](../../emulator/README.md)에 정리했다. 물리 EtherCAT 연동과 실제 Omniverse는 각각 RF-033과 RF-034에서 확인한다.

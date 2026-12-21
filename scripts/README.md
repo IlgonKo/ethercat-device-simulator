@@ -1,5 +1,9 @@
 # Simulator scripts
 
+## M3 FMU Runtime Emulator — RF-027
+
+[독립 Docker 실행 및 검증 안내](../emulator/README.md)를 참조한다. `scripts/docker/emulator/`의 빌드·실행·종료 스크립트는 전용 Compose 프로젝트와 `emulator/.env`를 사용한다. 아래 v1.0 실행 절차와 분리되어 있다.
+
 ## Docker 운영 — Linux Edge PC
 
 Compose 정의는 `docker/compose.yaml`, 외부 FMU override는 `docker/compose.external-fmu.yaml`에 있다. `scripts/docker/common.sh`가 새 파일 위치와 저장소 루트 `--project-directory`를 함께 지정한다. 실행 명령과 `.env`·state 경로는 동일하다.
