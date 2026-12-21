@@ -53,7 +53,7 @@
 - 예를 들어 축 A의 새 값 A1을 받은 뒤 CPX의 새 값 B1이 오기 전에 스냅샷을 잡으면 (A1, B0)을 보낸다. 이후 A가 그대로이고 B1이 도착하면 다음 스냅샷은 (A1, B1)이다. B0은 직전 유효값이다. OP 이탈, Watchdog 만료 등으로 무효화된 값에는 해당 장치의 상태·장애 정책을 우선 적용한다.
 - IPC는 마스터 주기의 시작·종료를 판정하지 않는다. 수신 프레임 수, 누락·중복, Mailbox·DC 처리로 주기 IPC를 추가 실행하지 않는다. IPC 실행 횟수를 EtherCAT 교환 횟수나 동작 모델의 완료 Step 수로 간주하지 않는다.
 - TxPDO는 프레임 처리 중 한 버전의 유효 피드백을 사용한다. 프레임 사이에 새 피드백 전체가 게시되면 다음 프레임에서 새 버전을 사용할 수 있다. 동일 마스터 주기의 모든 프레임에 한 버전을 고정하지 않는다.
-- 최초 Homing과 재Homing의 Referenced(SW B15) 관측 조건은 [RF-029](RF-029-cia402-drive-common-adapter.md)와 [ADR-013](../Design/ADR-013-drive-model-interface.md)을 따른다. 공통 어댑터는 축별 ON 지연 타이머(TON)를 사용한다. B15가 OFF이면 즉시 OFF를 반영하고 타이머를 초기화한다. ON이 실제 시간으로 100 ms 연속 유지되면 ON을 반영한다. IPC 실행 횟수나 TxPDO 반환 횟수를 세지 않으며 별도 IPC 필드를 추가하지 않는다.
+- [RF-029](RF-029-cia402-drive-common-adapter.md) 및 [ADR-013](../Design/ADR-013-drive-model-interface.md)의 TD-061 연계 기준에 따라 최초 Homing과 재Homing 모두 최신 유효 Statusword를 사용한다. SW B15는 원점 참조 유효성을 표시한다. 어댑터에서 이 비트를 유지·지연하거나 IPC에 전이 정보를 추가하지 않는다.
 
 ### Fault Reset 누락과 수동 재시도
 

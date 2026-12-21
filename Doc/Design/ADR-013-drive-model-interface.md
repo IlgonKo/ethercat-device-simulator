@@ -1,7 +1,7 @@
 # ADR-013 — CiA 402 Drive 동작 모델의 공통 입출력
 
-- **결정 상태** 채택 · 2026-12-18
-- **적용 범위** M3 외부 실행용 Drive 모델 · 구현 및 연동 검증 미착수
+- **결정 상태** 채택 · 2026-12-18 · 2026-12-21 Motion Server TD-061의 Homing 규칙 반영
+- **적용 범위** M3 외부 실행용 Drive 모델 · [TD-010](../TD/TD-010-f-kr-homing-statusword.md) FMU 검증 완료 · 공통 어댑터 연동 전
 - **통신 인터페이스** `interface_type = 0x0001` (CiA 402 Drive). 직선축과 회전축에 같은 코드를 사용한다. 전송 바이트는 Little Endian `01 00`이다.
 - **관련 문서** [ADR-012 외부 실행 구조](ADR-012-external-model-interface.md) · [프로젝트 계획](../project-plan.md)
 
@@ -62,7 +62,7 @@ CSP(8)는 선택 기능이다. Jog 모드 값, Moving과 Referenced의 비트 �
 
 ## Controlword와 Statusword의 공통 비트 정의
 
-[기존 F-KR CMMT 코어](../../model_sources/motor_controller/f_kr_cmmt/drive.hpp)의 비트 해석과 상태 전이를 기준으로 한다. B7 Reset의 상승 에지 처리만 아래 목표 규칙과 현행 코어를 구분한다. 비트 번호는 0부터 센다. 아래 CW는 `control_word`, SW는 `status_word`이며 모드별 비트는 `mode_display` 기준으로 해석한다. Jog, Moving, Referenced에는 CMMT 호환 규칙을 적용한다.
+[기존 F-KR CMMT 코어](../../model_sources/motor_controller/f_kr_cmmt/drive.hpp)의 비트 해석과 상태 전이를 기준으로 한다. F-KR v2는 Homing의 B13·B12·B10 조합을 적용했다. B7 Reset 상승 에지는 TD-009에서 적용한다. 비트 번호는 0부터 센다. 아래 CW는 `control_word`, SW는 `status_word`이며 모드별 비트는 `mode_display` 기준으로 해석한다. Jog, Moving, Referenced에는 CMMT 호환 규칙을 적용한다.
 
 | 비트 | CW 입력 | SW 출력 |
 | --- | --- | --- |
@@ -78,14 +78,14 @@ CSP(8)는 선택 기능이다. Jog 모드 값, Moving과 Referenced의 비트 �
 | B9 | 미사용 | Remote (선택) |
 | B10 | 미사용 | 모드별 도달·완료 |
 | B11 | Jog Low 선택 | Internal Limit Active |
-| B12 | Jog High 선택 | PP Set-point Acknowledge |
-| B13 | 미사용 | Following Error 등 모드별 확장 (선택) |
+| B12 | Jog High 선택 | PP에서 Set-point Acknowledge, Homing에서 Homing attained |
+| B13 | 미사용 | Homing에서 Homing Error, 그 외 모드의 Following Error 등은 선택 기능 |
 | B14 | 미사용 | 제조사 확장 (선택) |
-| B15 | 미사용 | Referenced |
+| B15 | 미사용 | Referenced · 현재 원점 참조 유효성 |
 
 - CW B4~B6의 PP·PV 동작은 현행 F-KR 범위에 한정한다. PP는 B4로 절대 위치 지령을 시작한다. B5·B6으로 이동 중 지령 교체나 상대 이동을 요청하는 동작은 제공하지 않는다. PV는 `target_velocity`를 사용한다.
 - SW B8은 속도가 0이어도 PP 실행·도달 판정 대기, 속도 운전, Homing 또는 감속 중이면 1이다. 방향 반전 중 순간 속도 0도 이동 중으로 처리한다.
-- SW B10은 PP에서 위치 도달, PV·Jog에서 운전 속도 도달, 가상 Homing에서 완료를 뜻한다. 속도 도달 시 B8과 B10이 함께 1일 수 있다. B12는 PP 수락에만 사용한다.
+- SW B10은 PP에서 위치 도달, PV·Jog에서 운전 속도 도달을 뜻한다. 속도 도달 시 B8과 B10이 함께 1일 수 있다. Homing에서는 B13·B12·B10을 함께 해석한다.
 - F-KR은 위치 한계 경고 시 SW B7과 B11을 함께 설정한다. 한계 제한만으로 Fault에 진입하지 않는다. 선택 비트는 필수 동작의 판정에 사용하지 않는다.
 
 ## 드라이브 상태 전이
@@ -122,17 +122,15 @@ F-KR의 상태 명령 판정 순서는 다음과 같다. 각 마스크는 상태
 - **PP** — Enable·정지·원점 참조 유효 상태에서 B4가 0임을 확인한 후 새 0→1 전이를 수락한다. 위치 한계를 벗어난 목표는 거부한다. 수락하면 목표·속도·가감속·위치 한계를 확보하고 SW B12를 설정한다. CW B4를 내리면 Ack가 해제되고 이동은 계속된다. 이동 중 추가 요청은 예약하지 않으며 새 Ack를 만들지 않는다. 정지 후 새 시작 전이가 필요하다. 위치 윈도 안에서 정지하고 유지 시간을 채우면 SW B10을 설정한다.
 - **PV·Jog** — 원점 참조 전에도 현재 좌표의 위치 한계 내에서 허용한다. PV는 부호 있는 속도 지령을 추종하고 목표 0에서 감속 정지한다. Jog는 B4·B5 중 하나만 켜야 운전한다. 둘 다 켜거나 끄면 감속 정지한다. Low·High를 함께 선택하면 High가 우선한다. 둘 다 미선택인 경우 F-KR은 기존 호환 속도(프로파일 속도와 방향별 속도 한계 중 양수 최솟값의 절반, 모두 0이면 0)를 사용한다. 반전 시 0까지 감속 후 반대 방향으로 가속한다.
 - **위치 한계** — PV·Jog는 운전 시작 시 위치 한계를 확보한다. 한계 방향 운전을 차단하고 감속 정지한다. 중립을 거친 새 명령으로 반대 방향 복귀를 허용한다. 한계 해소와 유효한 새 운전으로 경고를 해제한다.
-- **가상 Homing** — Enable·정지 중 CW B4의 0→1로 시작하고 완료까지 유지한다. 진행 중에는 참조를 해제하고 완료 시 현재 위치를 좌표 0으로 설정하며 SW B10·B15를 설정한다. F-KR은 모델 시간 0.1초를 사용한다. 완료 전 B4 해제·Halt·Disable·Fault는 취소로 처리한다. 완료한 참조는 위치가 보존되는 Disable·모드 변경·일반 축 Fault Reset 후에도 유지한다.
+- **가상 Homing** — Enable·정지 중 CW B4의 0→1로 시작하고 정상 종료 확인까지 유지한다. F-KR은 모델 시간 0.1초 동안 처리한다. 진행 중 참조를 해제하며, 성공 시 현재 위치를 좌표 0으로 설정하고 B12·B10·B15를 설정한다. 완료한 참조는 위치가 보존되는 Disable·모드 변경·일반 축 Fault Reset 후에도 유지한다. 아래 표의 Homing 상태와 B15의 참조 유효성은 독립적으로 해석한다.
 - **Stop·Halt** — 운전을 취소하고 감속 정지한 뒤 Enable을 유지한다. PP는 수락 시 확보한 감속도, PV·Jog는 정지 요청 시 감속도를 사용한다. Halt 해제만으로 재개하지 않는다. PP와 Homing은 새 시작 전이, PV는 속도 0, Jog는 방향 중립을 거친 새 운전 명령이 필요하다. 중단된 PP를 목표 도달로 보고하지 않는다.
 - **Quick Stop·Disable** — Quick Stop은 `quick_stop_mode = 2`를 지원하며 일반 감속 중에도 요청 시점의 `quick_stop_deceleration`으로 전환한다. Disable은 운전을 즉시 취소하고 F-KR은 속도를 0으로 처리한다. 정지 시작 뒤 감속도 설정을 변경해도 진행 중인 감속에는 영향을 주지 않는다.
 
 기준 구현과 회귀 근거는 [드라이브 코어 시험](../../tests/native/test_f_kr_drive.cpp), [FMU 동작 비교](../../tests/integration/test_f_kr_fmu.py), [Jog 속도 시험](../../tests/integration/test_jog_speed.py), [TD-003 Fault 유지](../TD/TD-003-f-kr-fault-reset-latch.md)에 있다.
 
-## 필수 전이 관측과 공통 어댑터의 짧은 신호 처리
+## 공통 어댑터의 신호 처리
 
-**정상 실행 중에는 Time Gear와 Step 일괄 처리 횟수에 관계없이 모델이 공통 어댑터가 관측해 전달한 CW B7의 상승과 해제를, Master가 재Homing 중 SW B15의 실제 OFF와 이후 ON을 관측할 수 있어야 한다.** DTC의 시간 연장만으로는 Step 도중 사라진 전이를 복구할 수 없다. Omniverse 실행부는 입력 적용과 출력 게시 사이의 필수 전이를 보존한다. 불확실한 전이를 성공으로 합성하지 않는다. 구체적인 보존 방식은 두 실행부의 연동 구현에서 정한다.
-
-기본값은 축별 최신 Process Image다. DTC의 CiA 402 공통 어댑터는 CW B7에 펄스 유지, SW B15에 ON 지연을 적용한다. UDP 통신 모듈은 CiA 402를 해석하지 않는다. Omniverse에 명령 FIFO나 별도 실행 Scheduler를 요구하지 않는다. 드라이브의 상태 전이와 명령 수락은 동작 모델이 결정한다.
+축별 최신 Process Image를 사용한다. 어댑터는 관측한 Fault Reset의 CW B7 상승·해제를 모델이 관측할 수 있도록 유지한다. Homing은 현재 유효한 상태를 전달한다. UDP 통신 모듈은 CiA 402를 해석하지 않는다.
 
 ### Fault Reset — Master에서 동작 모델로 전달하는 CW B7
 
@@ -145,32 +143,43 @@ F-KR의 상태 명령 판정 순서는 다음과 같다. 각 마스크는 상태
 
 100 ms는 실제 경과 시간 기준의 초기 설계값이다. Time Gear로 배율을 적용하지 않는다. 모델의 입력 관측 주기와 통신 지연을 측정해 검증한다. 유지 구간 내 여러 재요청의 처리와 Master가 High를 장시간 유지할 때의 세부 동작은 구현 전 확정한다.
 
-### Homing Referenced — 동작 모델에서 Master로 전달하는 SW B15
+### Homing — Motion Server TD-061 연계
 
-공통 어댑터는 축별로 Statusword B15(Referenced)에 **ON 지연 타이머(TON) 100 ms**를 적용한다. 최초 Homing과 재Homing에 같은 규칙을 사용한다.
+아래 표는 [IEC 61800-7-201:2015 §11.4 표 120·121](https://www.elecenghub.com/NewSamples/AENOR/192178481/UNE-EN-61800-7-201-2016-2.pdf#page=1)의 Homing 모드 비트 정의를 따른다. 적용 모드 `0x6061=6`에서 최초 Homing과 재Homing에 같은 기준을 사용한다.
 
-- 현재 세션의 유효한 모델 피드백에서 B15가 OFF이면 즉시 OFF를 반영하고 타이머를 초기화한다.
-- B15가 ON으로 들어오면 그 시점부터 시간을 잰다. ON이 연속 100 ms 유지된 뒤 첫 갱신에서 ON을 반영하고, 이후에는 OFF가 들어올 때까지 ON을 유지한다. 같은 ON의 반복 수신으로 타이머를 다시 시작하지 않는다.
-- 지연 중 OFF가 들어오면 경과 시간을 버린다. 다음 ON부터 다시 100 ms를 잰다. 예를 들어 0 ms에 ON, 70 ms에 OFF, 90 ms에 ON이 들어오면 190 ms부터 ON을 제공할 수 있다.
-- 실제 경과 시간은 단조 시계로 측정한다. Time Gear, Simulation Step, IPC·EtherCAT 교환 횟수에 따라 지연을 바꾸지 않는다. 다른 비트와 축은 계속 갱신하며 PDO와 SDO는 동일한 Statusword OD를 사용한다.
-- 모델의 OFF가 전달되지 않으면 Homing 지령만으로 OFF를 만들지 않는다. 세션 장애 시 타이머를 초기화하고 [ADR-012](ADR-012-external-model-interface.md)의 장애 중 피드백 정책을 따른다.
+| SW B13 | SW B12 | SW B10 | 현재 상태 |
+| --- | --- | --- | --- |
+| 0 | 0 | 0 | 실행 중 |
+| 0 | 0 | 1 | 미시작 또는 중단 |
+| 0 | 1 | 0 | 원점 획득 후 목표 미도달 |
+| 0 | 1 | 1 | 정상 종료 |
+| 1 | 0 | 0 | Homing 오류, 이동 중 |
+| 1 | 0 | 1 | Homing 오류, 정지 |
+| 1 | 1 | X | 예약 조합, 정상 종료로 처리하지 않음 |
+
+- **동작 모델**은 Homing 모드 진입 시 이전 명령의 B12를 초기화한다. B4 상승 에지에서 한 번만 시작하며 High 유지 중 재시작하지 않는다. 새 Homing이 완료되기 전에는 이전 완료 조합을 새 결과로 제공하지 않는다. 완료 결과는 B4가 유지되는 동안 확인할 수 있어야 한다. F-KR v2는 정상 종료 후 B4가 내려가면 B12를 해제하고 B15의 참조 유효성은 보존한다. PP의 B12 Ack와 Homing의 B12는 서로 전파하지 않는다.
+- **DTC**는 정상 운전에서 최신 유효 Statusword를 그대로 OD `0x6041`에 반영한다. B15는 참조 유효성만 나타낸다. OFF 유지, ON 100 ms 지연, 전이 이력 및 상태 합성을 사용하지 않는다. PDO와 SDO는 같은 OD를 읽는다. 통신 장애 시에는 [ADR-012](ADR-012-external-model-interface.md)의 Fault 정책을 유지한다.
+- **Emulator와 Omniverse**는 최신 유효 출력 이미지를 전달한다. 중간 Homing 상태의 개별 전송, B15 전이 보존, Time Gear에 따른 별도 Homing 시간 보정을 요구하지 않는다. 한 Step에 끝나는 모델과 여러 Step의 결과가 한 번에 전달되는 모델에 같은 규칙을 적용한다.
+- **Motion Server의 목표 동작**은 Start 송신 후 유효한 Homing 피드백에서 `(SW & 0x3400) == 0x1400`을 확인하는 것이다. B15의 값과 변화 이력은 판정에서 제외한다. B4 해제 송신을 확인한 뒤 이전 모드로 복원하며 실제 Mode Display 복원 후 `complete`로 표시한다. Start 송신에 대한 API 성공과 운전 완료를 구분한다. 오류·Stop·Disable·Fault·제어권 상실 시 정지·취소 절차가 우선한다.
+
+시작 확인만으로 모델의 지령 처리가 입증되지는 않는다. 시작 직전, B4 송신 직후, 모델이 새 지령을 처리한 뒤의 유효 상태를 비교한다. 같은 모드에서 다시 시작하거나 이전 출력이 지연된 경우에도 새 원점 적용 전에 조기 복원하지 않는지 검증한다. 기존 F-KR에서 진행 중 B4 하강은 취소로 처리한다. 실축에서의 취소는 B4 해제만으로 단정하지 않는다.
 
 ### 검증 근거와 한계
 
 | 대상 | 확인 사항 |
 | --- | --- |
 | Motion Server Fault Reset | B7 High가 2 PDO 교환 동안 유지된다. 4 ms 주기에서는 약 8 ms, 8 ms 주기에서는 약 16 ms다. 스냅샷 간격이 길어지면 펄스를 놓칠 수 있다. 100 ms 유지 규칙은 어댑터가 상승을 관측한 뒤부터 적용한다. |
-| Motion Server Homing | 시작 시 B15가 0이면 이후 1을 확인한다. 1이면 0을 한 번 이상 관측한 뒤 1을 확인해야 한다. 운전 상태 진입 후 50 ms가 지나야 완료를 판정한다. |
+| Motion Server Homing | TD-061 적용 전에는 재Homing 시 B15 OFF 관측이 필요했다. 연계 시험은 TD-061을 반영한 서버에서 중간 상태 누락과 이전 완료값 지연을 구분한다. |
 | PP | Master는 B12 Ack의 0 → 1 → 0을 확인한다. 어댑터가 Ack를 합성하지 않는다. |
 | PV·Jog·Remote I/O | 유지되는 최신 지령을 사용한다. 중간 속도값, 순간 Jog 및 I/O 펄스의 전부를 보장하지 않는다. CSP의 중간 위치 전달은 이번 결정에서 제외한다. |
 
-2026-12-21 F-KR 코어 단독 시험에서 재Homing을 2 ms씩 50회 실행했을 때 중간 49회는 B15가 0이었고 시작과 종료 SW는 모두 `0x8427`이었다. 최종 출력만 보내면 어댑터가 중간 OFF를 관측하지 못하므로 TON으로도 해당 전이를 복원할 수 없다. 별도 PP 시험에서는 계산을 중단한 뒤 같은 입력으로 10 Step을 더 실행하자 새 지령 없이 위치가 1.012 mm에서 2.112 mm로 진행했다. 두 결과는 현행 코어의 한계를 확인한 사례다. M3 통신 또는 Omniverse 통합 시험 결과로 간주하지 않는다.
+2026-12-21 변경 전 F-KR v1 코어 단독 시험에서 재Homing을 2 ms씩 50회 실행했을 때 중간 49회는 B15가 0이었고 시작과 종료 SW는 모두 `0x8427`이었다. 이전 판정 방식의 제약을 보여 주는 결과다. [기존 FMU 시험](../Validation/RF-029/2026-12-21-homing-baseline.md)에서도 정상 종료 시 B12가 0이었다. 별도 PP 시험에서는 계산을 중단한 뒤 같은 입력으로 10 Step을 더 실행하자 새 지령 없이 위치가 1.012 mm에서 2.112 mm로 진행했다. 이후 [TD-010 시험](../Validation/RF-029/2026-12-21-td-010-homing.md)에서는 v2의 재Homing 완료 시 `0x9427`을 확인했다. PP의 장애 복구는 별도 범위다. M3 통신 또는 Omniverse 통합 시험 결과로 간주하지 않는다.
 
-유지 시간은 관측 기회를 늘린다. Watchdog 정상이나 UDP 수신만으로 모델 계산 반영을 보장할 수 없다. 실제 연동에서 축별 B7 유지·재요청·단절, B15가 한 번만 도착하는 경우와 한 묶음 안에서 OFF→ON이 끝나는 경우를 검증한다. 지원 배율에서 실제 OFF를 전달해 재Homing을 완료하고, OFF가 끝내 확인되지 않은 경우 완료를 합성하지 않는지 확인한다. 모델 측 B7 상승 에지 처리는 [TD-009](../TD/TD-009-f-kr-fault-reset-rising-edge.md)에서 별도로 검증한다.
+B7 유지 시간은 관측 기회를 늘린다. Watchdog 정상이나 UDP 수신만으로 모델 계산 반영을 보장할 수 없다. 실제 연동에서 축별 B7 유지·재요청·단절을 검증한다. 모델 측 B7 상승 에지 처리는 [TD-009](../TD/TD-009-f-kr-fault-reset-rising-edge.md)에서 별도로 검증한다.
 
 ## 적용 범위와 영향
 
-M3의 공통 어댑터와 짧은 전이 전달은 [RF-029](../RF/RF-029-cia402-drive-common-adapter.md), F-KR FMU의 B7 상승 에지 처리는 [TD-009](../TD/TD-009-f-kr-fault-reset-rising-edge.md)에서 관리한다. [RF-032](../RF/RF-032-external-model-fault-recovery.md)에서 장애 복구를, [RF-033](../RF/RF-033-m3-ethercat-integration.md)과 [RF-034](../RF/RF-034-omniverse-runtime-integration.md)에서 실행 환경별 동작을 검증한다.
+M3의 공통 어댑터와 Homing 상태 계약은 [RF-029](../RF/RF-029-cia402-drive-common-adapter.md), F-KR FMU의 B7 상승 에지 처리는 [TD-009](../TD/TD-009-f-kr-fault-reset-rising-edge.md)에서 관리한다. [RF-032](../RF/RF-032-external-model-fault-recovery.md)에서 장애 복구를, [RF-033](../RF/RF-033-m3-ethercat-integration.md)과 [RF-034](../RF/RF-034-omniverse-runtime-integration.md)에서 실행 환경별 동작을 검증한다.
 
 - [F-KR CMMT의 기존 구현](../../model_sources/motor_controller/f_kr_cmmt/README.md)에서 `quick_stop_option` → `quick_stop_mode`, `position_min` → `software_position_limit_min`, `position_max` → `software_position_limit_max`로 변경한다. 이름만 변경하며 기존 자료형과 OD 의미는 유지한다. 소프트웨어 위치 한계와 기구 한계를 구분한다.
 - M3 구현 시 직선축·회전축 FMU를 모두 재빌드하고 공통 어댑터의 바인딩을 함께 검증한다. 현행 v1.0 FMU에는 기존 변수명이 남아 있다.

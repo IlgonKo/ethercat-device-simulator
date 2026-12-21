@@ -4,15 +4,29 @@ RF-022 ports the RF-015 kinematic drive to a common C++17 core (`drive.hpp`).
 `fmi.cpp` exposes FMI 3.0 Co-Simulation. The artifacts contain a native Linux
 x86-64 shared library and C++ sources, without a Python interpreter.
 
-Build in the standard Docker builder with `bash scripts/docker/build.sh`, or
-with the locked FMPy environment and g++ using
-`python scripts/models/build-f-kr-cmmt-fmus.py`.
-The script compiles core fault tests, validates FMI metadata, creates deterministic
-archives and writes source/artifact SHA-256 provenance alongside each artifact.
+Use Linux x86-64 with the locked FMPy environment and g++ at the repository root.
 
-- `FKrCmmtLinear-linux.fmu`: position m, velocity m/s, acceleration m/s2.
-- `FKrCmmtRotary-linux.fmu`: rad, rad/s, rad/s2; accumulated position, no modulo.
-- FMI variable names/types are identical. `modelDescription.xml` lists all inputs
+```bash
+python scripts/models/build-f-kr-cmmt-fmus.py --model-version 2
+PYTHONPATH=src:. python -m unittest tests.integration.test_f_kr_fmu.FKrV2HomingTests -v
+```
+
+The M3 build defaults to v2. It runs core tests, validates FMI metadata and writes
+deterministic archives and SHA-256 provenance in `model_artifacts/`. For the
+original deployed v1 sources use Git tag `f-kr-cmmt-v1`. The legacy Docker builder
+requests `--model-version 1` for its runtime and tests v2 in a separate temporary
+directory. A v1 compatibility build requires unused output filenames.
+
+- `FKrCmmtLinear-v2-linux.fmu` uses m, m/s and m/s².
+- `FKrCmmtRotary-v2-linux.fmu` uses rad, rad/s and rad/s² with accumulated position.
+- V2 exposes `quick_stop_mode`, `software_position_limit_min` and
+  `software_position_limit_max`. V1 keeps the original filenames without
+  `-v2` and the inputs `quick_stop_option`, `position_min` and `position_max`.
+- Both v2 axes complete Homing after 100 ms of model time. With mode display 6,
+  the completion mask is `(status_word & 0x3400) == 0x1400`. Releasing control
+  bit 4 clears completion bit 12 and preserves reference bit 15. In PP, bit 12
+  acknowledges a new set-point.
+- Within each version the FMI variable names/types are identical. `modelDescription.xml` lists all inputs
   and outputs. Time is seconds. All inputs are sampled for each doStep.
 - Step interval must be finite and in (0, 0.1] s. No event mode, early return,
   state serialization or Model Exchange is advertised.

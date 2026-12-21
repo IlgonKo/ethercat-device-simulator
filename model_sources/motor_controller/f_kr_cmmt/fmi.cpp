@@ -1,8 +1,8 @@
 #include "fmi3Functions.h"
+#include "variant.hpp"
 #include "drive.hpp"
 #include <cstring>
 #include <new>
-#include "variant.hpp"
 struct Instance { fkr::Drive drive{ANGULAR_SCALE}; int phase=0; double time=0; };
 static bool readable(Instance* m) {return m && m->phase<3;}
 const char* fmi3GetVersion(){return "3.0";}

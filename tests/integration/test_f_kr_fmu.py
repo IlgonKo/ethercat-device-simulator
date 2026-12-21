@@ -219,4 +219,87 @@ class FKrFmuTests(unittest.TestCase):
     def test_missing_artifact_is_not_python_fallback(self):
         with self.assertRaises(Exception):FKrCmmtAdapter(CiA402DriveProfile(CmmtAsDescription('linear')),artifact='/missing/fkr.fmu')
 
+class FKrV2HomingTests(unittest.TestCase):
+    """TD-010 runs both v2 FMUs directly, without EtherCAT or the v1 adapter."""
+
+    def drive(self, variant):
+        from functional_model.runtime.fmi.runner import Fmi3Runner
+        root = Path(os.environ.get('FKR_V2_DIR', Path(__file__).resolve().parents[2] / 'model_artifacts'))
+        return Fmi3Runner(root / f'FKrCmmt{variant}-v2-linux.fmu', {
+            'quick_stop_mode': ('Int16', 'input'),
+            'software_position_limit_min': ('Float64', 'input'),
+            'software_position_limit_max': ('Float64', 'input'),
+        }, initial_values={'mode_request': 6}, fixed_step=.002)
+
+    def tick(self, drive, cw, steps=1):
+        drive.set('control_word', cw)
+        for _ in range(steps):
+            drive.step(.002)
+        return drive.get('status_word')
+
+    def enable(self, drive):
+        self.assertEqual(drive.get('mode_display'), 6)
+        self.assertEqual(drive.get('status_word'), 0x0440)
+        for command in (6, 7):
+            self.tick(drive, command)
+        self.assertEqual(self.tick(drive, 15), 0x0427)
+
+    def test_cancel_complete_and_rearm(self):
+        for variant in ('Linear', 'Rotary'):
+            with self.subTest(variant=variant), self.drive(variant) as drive:
+                self.enable(drive)
+                self.assertEqual(self.tick(drive, 31, 49), 0x0127)
+                self.assertEqual(self.tick(drive, 15), 0x0427)
+                self.assertEqual(self.tick(drive, 31, 49), 0x0127)
+                self.assertEqual(self.tick(drive, 31), 0x9427)
+                for _ in range(60):
+                    self.assertEqual(self.tick(drive, 31), 0x9427)
+                self.assertEqual(self.tick(drive, 15), 0x8427)
+                self.assertEqual(self.tick(drive, 31), 0x0127)
+                self.assertEqual(self.tick(drive, 31, 49), 0x9427)
+
+    def test_pp_ack_reentry_and_only_final_homing_sample(self):
+        for variant in ('Linear', 'Rotary'):
+            with self.subTest(variant=variant), self.drive(variant) as drive:
+                self.enable(drive)
+                self.assertEqual(self.tick(drive, 31, 50), 0x9427)
+                self.assertEqual(self.tick(drive, 15), 0x8427)
+                drive.set('mode_request', 1)
+                self.assertFalse(self.tick(drive, 15) & 0x1000)
+                self.assertEqual(drive.get('mode_display'), 1)
+                drive.set('target_position', .005)
+                self.assertTrue(self.tick(drive, 0x3f) & 0x1000)
+                self.assertEqual(self.tick(drive, 0x3f, 250) & 0x1400, 0x1400)
+                self.assertAlmostEqual(drive.get('actual_position'), .005)
+                # PP ACK is still high. Changing the mode alone must not start Homing.
+                drive.set('mode_request', 6)
+                self.assertEqual(self.tick(drive, 31), 0x8427)
+                self.assertEqual(drive.get('mode_display'), 6)
+                self.assertEqual(self.tick(drive, 15, 55), 0x8427)
+                self.assertAlmostEqual(drive.get('actual_position'), .005)
+                # No intermediate readback during the entire 100 ms move.
+                self.assertEqual(self.tick(drive, 31, 50), 0x9427)
+                self.assertEqual(drive.get('actual_position'), 0)
+                self.assertEqual(drive.get('actual_velocity'), 0)
+                self.assertEqual(self.tick(drive, 15), 0x8427)
+                drive.set('mode_request', 1)
+                self.assertFalse(self.tick(drive, 15) & 0x1000)
+                self.assertEqual(drive.get('mode_display'), 1)
+
+    def test_stop_does_not_report_completion_or_replay(self):
+        for variant in ('Linear', 'Rotary'):
+            for command in (0x11f, 0x1b, 0x10, 0x17):  # Halt, Quick Stop, Disable Voltage, Disable Operation
+                with self.subTest(variant=variant, command=command), self.drive(variant) as drive:
+                    self.enable(drive)
+                    self.assertEqual(self.tick(drive, 31, 49), 0x0127)
+                    self.assertEqual(self.tick(drive, command) & 0xb400, 0x0400)
+                    # Keep B4 high over re-enable. A new rising edge is a new request.
+                    if command != 0x11f:
+                        for cw in (0x16, 0x17):
+                            self.tick(drive, cw)
+                    self.assertEqual(self.tick(drive, 31, 60), 0x0427)
+                    self.assertEqual(self.tick(drive, 15), 0x0427)
+                    self.assertEqual(self.tick(drive, 31, 50), 0x9427)
+
+
 if __name__=='__main__':unittest.main()

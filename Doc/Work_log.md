@@ -1654,3 +1654,21 @@ Halt bit8 거부 예외 제거, FMU 전달 시에만 bit8 마스킹. OD 원본 �
 - [RF-028](RF/RF-028-device-profile-runtime.md)의 기본 IPC 주기를 실제 시간 기준 2 ms로 확정했다. M3 설정에서 `DEVICE_SIMULATOR_IPC_PERIOD_US`를 생략하면 2000 µs를 적용하고 명시한 값은 유지한다. EtherCAT 주기와 Simulation Step은 독립적으로 동작한다.
 - [기본값 회귀 시험](Validation/RF-028/2026-12-21-runtime.md)을 추가했다. DTC 이미지 빌드 중 15건이 통과했고, 설정 명시·생략 시 4개 Slave 구성과 Docker 루프백 재연결을 확인했다. 운영 환경은 변경하지 않았다.
 - 다음 논의는 [RF-029](RF/RF-029-cia402-drive-common-adapter.md)의 CiA 402 Drive 공통 어댑터다.
+
+## 2026-12-21 — RF-029 Homing 상태 계약과 Motion Server TD-061 연계
+
+- [ADR-013](Design/ADR-013-drive-model-interface.md)과 [RF-029](RF/RF-029-cia402-drive-common-adapter.md)에 모드 6의 정상 종료 조건 B13=0·B12=1·B10=1을 반영했다. B15는 참조 유효성만 표시한다. 기존 B15 전이 보존과 ON 지연 결정을 대체한다. B7 Fault Reset 정책은 유지한다.
+- [변경 전 F-KR FMU 시험](Validation/RF-029/2026-12-21-homing-baseline.md)에서 직선·회전축 모두 완료 시 `0x8427`을 확인했다. 준비·중단과 진행 상태도 구분되지 않았다.
+- 한 Step 완료, 여러 Step의 최종 결과만 수신, 지연된 Start와 이전 완료값을 각각 시험 대상으로 정했다. RF-029 구현과 Motion Server TD-061 연동 시험은 진행 전이다.
+
+## 2026-12-21 — RF-029 FMU 버전 구분과 TD-010 등록
+
+- [RF-029](RF/RF-029-cia402-drive-common-adapter.md)에 F-KR 모델 버전과 파일명 구분을 확정했다. v1 파일은 이름과 내용을 보존하고 M3 직선·회전 FMU에는 `-v2-linux.fmu`를 사용한다. DTC 설정과 인스턴스 이름은 유지한다.
+- [TD-010](TD/TD-010-f-kr-homing-statusword.md)에 직선·회전 FMU의 Homing 상태 생성을 별도로 등록했다. [TD-009](TD/TD-009-f-kr-fault-reset-rising-edge.md)의 B7 상승 에지 처리와 구분하며, Motion Server TD-061과의 연동은 RF-029에서 확인한다.
+- v1 유지보수 기준 태그 생성, v2 구현과 재빌드, 연동 검증은 남아 있다.
+
+## 2026-12-21 — TD-010 직선·회전축 FMU 수정 완료
+
+- [RF-029](RF/RF-029-cia402-drive-common-adapter.md)의 5단계 구현 계획을 확정했다. 운영 v1 소스를 `f-kr-cmmt-v1` 로컬 태그로 보존하고 직선·회전 FMU 및 빌드 기록의 일치를 확인했다.
+- [TD-010](TD/TD-010-f-kr-homing-statusword.md)을 완료했다. v2 입력명 세 개와 Homing 상태를 변경했다. [시험 기록](Validation/RF-029/2026-12-21-td-010-homing.md)에 최초·재Homing, PP Ack, 중단, 오류 모의 조건 및 Docker 회귀 결과를 남겼다. 빌더에서 누락된 IPC 주기 시험 실행 파일도 빌드 대상에 추가했다.
+- RF-029는 2단계 진행 중이다. 다음은 [TD-009](TD/TD-009-f-kr-fault-reset-rising-edge.md)의 B7 상승 에지 처리다. 운영 컨테이너와 기존 Emulator 프리셋은 유지했다.

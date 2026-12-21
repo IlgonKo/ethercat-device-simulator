@@ -6,18 +6,18 @@
 
 M3부터 이 제품명을 사용한다. DTC는 실제 제어 시스템과 외부 동작 모델을 공통 EtherCAT 인터페이스로 연결하고 시뮬레이션 시간 진행을 제어한다. Soft ESC v1.0의 릴리즈 기록 및 기존 실행 명칭은 유지한다.
 
-**RF-026~028 완료 · IPC 기본 주기 2 ms 확정.** [ADR-012](Design/ADR-012-external-model-interface.md)에 따라 DTC는 프로파일별 공통 어댑터로 외부 동작 모델을 EtherCAT에 연결한다. Omniverse에서 FMU와 필요한 Wrapper를 같은 시뮬레이션 시간으로 실행한다. 기존 v1.0의 로컬 실행 검증은 유지한다. M3 전환 이후 로컬 실행 경로의 병행 지원 여부는 미정이다.
+**RF-026~028 완료 · RF-029 진행 중 · IPC 기본 주기 2 ms 확정.** [ADR-012](Design/ADR-012-external-model-interface.md)에 따라 DTC는 프로파일별 공통 어댑터로 외부 동작 모델을 EtherCAT에 연결한다. Omniverse에서 FMU와 필요한 Wrapper를 같은 시뮬레이션 시간으로 실행한다. 기존 v1.0의 로컬 실행 검증은 유지한다. M3 전환 이후 로컬 실행 경로의 병행 지원 여부는 미정이다.
 
 ### M3 구현 계획
 
-[RF 목록](RF/README.md)의 제품 항목 31건에는 M3 9건이 포함된다. RF-026~028은 **완료**했고 나머지 6건은 예정이다. [독립 UDP 시험](Validation/RF-026/2026-12-21-udp.md)을 통과했다. [RF-027 1~4단계](Validation/RF-027/2026-12-21-emulator.md)와 [5단계 Docker 통합](Validation/RF-027/2026-12-21-docker.md)을 검증했다. [Device Profile Runtime의 1~4단계 시험](Validation/RF-028/2026-12-21-runtime.md)을 통과했다. [5단계 물리 시험](Validation/RF-028/2026-12-21-physical.md)에서 Windows Motion Server와 시험 전용 `eno1`을 직결해 3축·CPX 통신, 외부 실행부 단절·재연결 및 IPC 1·2·4 ms를 비교했다. 실제 경과 시간 기준 IPC 기본 주기를 2 ms로 확정했다. 외부 실행부 측 모듈은 이후 Omniverse로 이식한다. 각 작업의 범위와 합격 기준은 개별 문서에서 관리한다.
+[RF 목록](RF/README.md)의 제품 항목 31건에는 M3 9건이 포함된다. RF-026~028은 **완료**, RF-029는 **진행 중**이며 RF-030~034는 예정이다. [독립 UDP 시험](Validation/RF-026/2026-12-21-udp.md)을 통과했다. [RF-027 1~4단계](Validation/RF-027/2026-12-21-emulator.md)와 [5단계 Docker 통합](Validation/RF-027/2026-12-21-docker.md)을 검증했다. [Device Profile Runtime의 1~4단계 시험](Validation/RF-028/2026-12-21-runtime.md)을 통과했다. [5단계 물리 시험](Validation/RF-028/2026-12-21-physical.md)에서 Windows Motion Server와 시험 전용 `eno1`을 직결해 3축·CPX 통신, 외부 실행부 단절·재연결 및 IPC 1·2·4 ms를 비교했다. 실제 경과 시간 기준 IPC 기본 주기를 2 ms로 확정했다. 외부 실행부 측 모듈은 이후 Omniverse로 이식한다. 각 작업의 범위와 합격 기준은 개별 문서에서 관리한다.
 
 | 단계 | 작업 | 선행 RF | 주요 검증 |
 | --- | --- | --- | --- |
 | 1 | [RF-026](RF/RF-026-external-model-communication.md) 외부 동작 모델 UDP 통신 (완료) | 없음 | 양방향 기준 패킷, 세션·WD, 최신 전체 이미지 교환 |
 | 1 | [RF-027](RF/RF-027-fmu-runtime-emulator.md) FMU Runtime Emulator (완료) | [RF-026](RF/RF-026-external-model-communication.md) | 실제 FMU의 2 ms Step과 UDP 입출력 재현 |
 | 2 | [RF-028](RF/RF-028-device-profile-runtime.md) Device Profile Runtime (완료) | [RF-026](RF/RF-026-external-model-communication.md) | 단일 OD와 주기 단위 IPC, EtherCAT 비동기 응답 |
-| 2 | [RF-029](RF/RF-029-cia402-drive-common-adapter.md) CiA 402 Drive 공통 어댑터 | [RF-027](RF/RF-027-fmu-runtime-emulator.md), [RF-028](RF/RF-028-device-profile-runtime.md) | 가상축 PP와 모드별 동작, B7·B15 관측 |
+| 2 | [RF-029](RF/RF-029-cia402-drive-common-adapter.md) CiA 402 Drive 공통 어댑터 | [RF-027](RF/RF-027-fmu-runtime-emulator.md), [RF-028](RF/RF-028-device-profile-runtime.md) | 가상축 PP와 모드별 동작, B7 전이, 현재 상태에 따른 Homing 종료 |
 | 2 | [RF-030](RF/RF-030-remote-io-common-adapter.md) Modular Remote I/O 공통 어댑터 | [RF-027](RF/RF-027-fmu-runtime-emulator.md), [RF-028](RF/RF-028-device-profile-runtime.md) | CPX 채널 바인딩, 실린더·아날로그 지연, OP 이탈 |
 | 3 | [RF-031](RF/RF-031-simulation-time-manager.md) Simulation Time Manager | [RF-027](RF/RF-027-fmu-runtime-emulator.md), [RF-028](RF/RF-028-device-profile-runtime.md) | 모델 구성별 Benchmark, 공통 배율과 누적 Step 제어 |
 | 3 | [RF-032](RF/RF-032-external-model-fault-recovery.md) 외부 모델 장애 처리 및 복구 | [RF-029](RF/RF-029-cia402-drive-common-adapter.md), [RF-030](RF/RF-030-remote-io-common-adapter.md), [RF-031](RF/RF-031-simulation-time-manager.md) | 단절·과부하·장치 장애 구분과 재개 조건 |
@@ -25,7 +25,7 @@ M3부터 이 제품명을 사용한다. DTC는 실제 제어 시스템과 외부
 | 4 | [RF-034](RF/RF-034-omniverse-runtime-integration.md) Omniverse 실환경 연동 검증 | [RF-033](RF/RF-033-m3-ethercat-integration.md) | 실제 ovFMI·기구 모델 연동과 에뮬레이터 결과 대조 |
 
 1. **통신과 시험 환경 구축** — RF-026은 모의 송수신으로 먼저 검증한다. RF-027은 Edge-ubuntu의 별도 컨테이너에서 동작 모델을 실행한다.
-2. **DTC 구조 전환** — RF-027과 RF-028을 완료했다. 다음 작업은 RF-029와 RF-030이다. Fault Reset 상승 에지 수정은 [TD-009](TD/TD-009-f-kr-fault-reset-rising-edge.md)에서 관리한다.
+2. **DTC 구조 전환** — RF-027과 RF-028을 완료했다. RF-029에서 [TD-010 직선·회전 FMU의 Homing 수정](TD/TD-010-f-kr-homing-statusword.md)을 완료했다. 공통 어댑터 연동과 RF-030은 남아 있다. Fault Reset 상승 에지 수정은 [TD-009](TD/TD-009-f-kr-fault-reset-rising-edge.md)에서 관리한다.
 3. **시간과 장애 관리** — RF-031은 RF-027·028 이후 어댑터 작업과 병행할 수 있다. 앞선 단일 축 시험에서는 시험 도구가 1배 기준의 누적 목표 Step을 제공한다. RF-032에서 프로파일별 복구와 공통 실행 장애를 함께 검증한다.
 4. **시스템 통합 검증** — RF-033의 에뮬레이터 시험과 RF-034의 실제 Omniverse 결과를 분리한다. 대상 환경을 확보하면 RF-034의 FMI 자료형·Wrapper 호환성 시험은 먼저 진행할 수 있다.
 
@@ -60,9 +60,11 @@ M3부터 이 제품명을 사용한다. DTC는 실제 제어 시스템과 외부
 
 [ADR-012](Design/ADR-012-external-model-interface.md)에 따라 복동 실린더는 전진·후진 DO와 전진단·후진단 DI를, 아날로그 지연 모델은 Int16 AO·AI를 교환한다. 각 모델의 입력·출력은 각각 2바이트다. EtherCAT OP를 벗어난 station의 DO는 OFF, AO는 raw 0으로 전환하고 모델 계산은 계속한다. OP 복귀 후 새 유효 RxPDO부터 출력을 적용한다. UDP 세션 장애 시에는 기존 통신 복구 규칙을 따른다.
 
-### 짧은 신호의 관측 — 설계 합의
+### Fault Reset 전이와 Homing 종료 — 설계 합의
 
-[ADR-013](Design/ADR-013-drive-model-interface.md)에 따라 DTC 공통 어댑터가 Master의 새 Fault Reset 상승 에지를 모델 입력으로 전달할 때 B7 ON·OFF를 각각 최소 100 ms 유지한다(초기값). Fault 해제까지 연장하거나 자동 재시도하지 않는다. 최초 Homing과 재Homing의 B15에는 축별 ON 지연(TON)을 적용한다. OFF이면 즉시 OFF를 반영하고 타이머를 초기화한다. ON이 실제 시간으로 100 ms 연속 유지되면 ON을 반영한다. 수신하지 못한 신호를 생성하지 않는다. Omniverse 실행부는 가속 또는 Step 일괄 처리 중에도 실제 필수 전이를 보존한다. B7 유지와 B15 ON 지연만으로 모든 전이의 관측을 보장할 수 없다. Omniverse에 별도 FIFO나 실행 Scheduler를 요구하지 않는다.
+[ADR-013](Design/ADR-013-drive-model-interface.md)에 따라 공통 어댑터는 관측한 Fault Reset 상승 에지에 대해 모델 입력 B7 ON·OFF를 각각 최소 100 ms 유지한다(초기값). Fault 해제까지 연장하거나 자동 재시도하지 않는다. Omniverse 실행부는 가속 또는 여러 Step 처리 중에도 B7 상승과 해제를 관측해야 한다.
+
+[RF-029](RF/RF-029-cia402-drive-common-adapter.md)는 Motion Server TD-061과 연계한다. 최초 Homing과 재Homing 모두 Start 이후 유효한 Homing 모드 피드백의 B13=0·B12=1·B10=1로 정상 종료를 판단한다. B15는 참조 유효성을 나타낸다. DTC가 정상 운전 중 최신 유효 Statusword를 그대로 전달하므로 B15 지연·전이 보존이나 Omniverse의 별도 시간 보정이 필요 없다.
 
 ### 전체 가상장치의 주기 데이터 일괄 교환 — 설계 합의
 
@@ -135,7 +137,7 @@ Windows 개발 노트북                      Edge-ubuntu
 - **운영 환경 분리** — DT Demo를 유지하는 동안 시험용 Master와 Slave는 운영 EtherCAT 라인을 공유하지 않는다. 별도 이미지 태그, Compose 프로젝트, 컨테이너 이름, 설정·저장 경로, 모델 통신 대상과 UDP 포트를 구분한다. 기존 Compose는 host 네트워크를 사용하므로 이미지 분리만으로 물리 포트와 호스트 자원이 분리되지 않는다.
 - **ovFMI 사전 검증** — Linux 보유본의 `modelDescription.xml`과 바이너리를 대조했다. F-KR 두 축과 Copley에는 정수형 신호, 실린더에는 Boolean, 아날로그 지연에는 Int16이 있다. [ovFMI 0.3.3 Native Backend](https://github.com/NVIDIA-Omniverse/ovfmi/blob/main/docs/native-runtime-poc.md)의 FMI 3 스칼라 Float64 경로로는 이 신호들을 직접 전달할 수 없다. 대상 런타임과 Wrapper에서 자료형·부호·비트 보존을 먼저 입증한다. 공통 EtherCAT·UDP 계약은 유지한다.
 - **바이너리** — 현재 F-KR 직선·회전축, Copley 및 아날로그 지연 FMU는 Linux x86-64 바이너리만 포함한다. 실린더에는 Windows와 Linux x86-64 바이너리가 모두 있다. FMU는 Omniverse 실행 호스트의 OS와 맞춘다. Motion Server의 Windows → Linux 이전과 구분한다.
-- **리뷰 후 회귀 항목** — 단방향 단절 후 PP 자동 재개 차단, 여러 Step 안의 재Homing OFF→ON 관측, 개별 축 Fault와 공통 Step 실패의 구분, 동일 구성 재기동 시 측정 결과 재사용, 구성 변경 시 자동 재측정 및 동일 구성의 수동 재실행을 확인한다. DT Only / Sync별 허용 배율은 Orchestrator가 관리한다.
+- **리뷰 후 회귀 항목** — 단방향 단절 후 PP 자동 재개 차단, 중간 상태가 없는 재Homing과 지연된 Start 구분, 개별 축 Fault와 공통 Step 실패의 구분, 동일 구성 재기동 시 측정 결과 재사용, 구성 변경 시 자동 재측정 및 동일 구성의 수동 재실행을 확인한다. DT Only / Sync별 허용 배율은 Orchestrator가 관리한다.
 
 ### 후속 검토와 검증 순서
 
@@ -144,7 +146,7 @@ Edge-ubuntu의 에뮬레이터로 단일 축부터 UDP·EtherCAT 통합, 장애 
 1. F-KR CMMT와 CopleyDriveSim의 변수·동작을 대조한다. 대상 FMU의 FMI 방식, 바이너리, Wrapper 배포 조건 및 ovFMI·Kit/Isaac Sim 호환성을 확인한다. 특히 [ovFMI 0.3.3 Native Backend](https://github.com/NVIDIA-Omniverse/ovfmi/blob/main/docs/native-runtime-poc.md)의 FMI 3 스칼라 Float64 제약과 F-KR의 UInt16, Int8, Int16 신호 경로를 대조한다.
 2. 단일 축에서 FMU와 PhysX가 위치·속도·외력 중 무엇을 계산하는지 정한다. 입력 적용, Step, 피드백 반환 순서와 Reset 동작을 확인한다.
 3. 세션 경합과 종료된 ID의 10초 보관·폐기 동작을 검증한다. 크기 초과 시 분할·재조립 규칙을 정한다. 새 외부 모델 설정 키가 기존 Remote I/O의 폐기 설정 검사에 걸리지 않도록 검증한다. 요청·재연결 간격, 최초 출력 대기와 Watchdog의 경계값, 거부 사유별 재시도 여부를 시험한다. 양쪽의 Little Endian 인코딩·디코딩, 인터페이스 코드, 공통 헤더의 오프셋, 블록 수와 길이, 양방향 독립 순번 처리를 검증한다. 이름 길이 경계, 중복, 인터페이스·길이 불일치, 세션 중 순서 변경 및 새 세션에서의 오프셋 재계산을 검증한다. 추가 모델 허용, 요청 모델 누락 시 전체 거부, 양쪽 기동 순서, 구성 거부, 요청·응답 유실과 중복, 첫 유효 피드백 전 입력 미송신, 최초 출력 유실 후 다음 유효 출력 수락, Watchdog 만료, 각 프로그램 재시작 및 이전 세션 데이터 거부를 검증한다. 기존 표시용 UDP/JSON과 M3 모델의 바이너리 주기 데이터를 구분한다.
-4. 실제 EtherCAT 경로에서 단일 가상축 PP의 수락·도달·Stop·Fault 및 재초기화를 먼저 확인한다. PV·Jog·가상 Homing도 각 모드의 지령과 피드백을 검증한다. 다음 주기 반영, 연속 응답 누락 시 출력 유지, 최신 상태로의 갱신, B7 유지 중 재요청, B7 해제 후 준비 전이와 재Homing B15 관측을 검증한다. 모델 지연·단절 중 WKC 유지, 축 Fault 및 B10·B12 해제, 장애 중 Reset 거부, 복구 후 축 자동 재개 방지를 확인한다. DI·AI 유지, DO·AO 변경·미변경 양쪽의 즉시 적용, CPX 기본 진단 유지와 늦은 패킷 폐기도 검증한다.
+4. 실제 EtherCAT 경로에서 단일 가상축 PP의 수락·도달·Stop·Fault 및 재초기화를 먼저 확인한다. PV·Jog·가상 Homing도 각 모드의 지령과 피드백을 검증한다. 다음 주기 반영, 연속 응답 누락 시 출력 유지, 최신 상태로의 갱신, B7 유지 중 재요청, B7 해제 후 준비 전이를 검증한다. 재Homing은 중간 출력 없이도 정상 종료 후 이전 모드로 복원하고, 이전 완료값으로 조기 복원하지 않는지 확인한다. 모델 지연·단절 중 WKC 유지, 축 Fault 및 B10·B12 해제, 장애 중 Reset 거부, 복구 후 축 자동 재개 방지를 확인한다. DI·AI 유지, DO·AO 변경·미변경 양쪽의 즉시 적용, CPX 기본 진단 유지와 늦은 패킷 폐기도 검증한다.
 5. 가상축에서 Time Gear를 쓰고 가상 CPX에서 읽는 경우와 반대 방향에서 공통 요청·적용 상태가 일치하는지 검증한다. 실제 장치에 전용 SDO를 쓰지 않고 감속·기준·가속에서 고정 Step 유지, 잔여 시간 이월과 중복·누락 목표 처리를 검증한다. Benchmark 후 첫 상태를 동일 설정의 신규 기동과 비교한다. 상한 초과 시 SDO 거부와 기존 설정 유지, 누적 완료 Step·실행 시간의 구간 차이, 일시 지연과 지속 과부하의 구분, Fault 후 자동 재개 방지, EtherCAT·WD 시간 독립성을 확인한다. 공정 대기·Timeout의 시계는 상위 애플리케이션에서 별도 결정한다.
 6. Remote I/O의 신호 형식과 기존 채널 바인딩, station별 OP 이탈·복귀를 검증하고 기존 로컬 호출 간격 8 ms에서 M3의 2 ms Step으로 변경할 때 실린더 센서 전환과 아날로그 지연 시간을 시뮬레이션 시간 기준으로 비교한다. 다축·Remote I/O 혼합 구성에서 같은 시점의 데이터 적용, 분할 패킷 누락 시 전체 이미지 유지, 최신 이미지로의 일괄 갱신과 장치 Fault의 개별 처리 및 공통 Step 실패 시 전체 출력의 일관성을 검증한다.
 

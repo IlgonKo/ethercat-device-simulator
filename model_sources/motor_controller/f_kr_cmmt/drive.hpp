@@ -6,6 +6,18 @@
 #include <stdexcept>
 
 namespace fkr {
+// Only the legacy Docker build opts into the pre-M3 status contract.
+#ifdef FKR_LEGACY_V1
+inline constexpr bool legacy_v1=true;
+#else
+inline constexpr bool legacy_v1=false;
+#endif
+
+// Homing error takes priority over attained, so reserved 11x is never emitted.
+constexpr uint16_t homing_bits(bool attained, bool target_reached, bool error) {
+    return (error ? 0x2000 : attained ? 0x1000 : 0) | (target_reached ? 0x0400 : 0);
+}
+
 struct Inputs {
     uint16_t control_word=0;
     int8_t mode_request=1;
@@ -31,7 +43,10 @@ public:
     explicit Drive(double angular_scale=1): scale(angular_scale) {
         if(scale!=1) {in.jog_low_velocity=10*scale;in.jog_high_velocity=20*scale;}
     }
-    void initialize() { out.mode_display=in.mode_request; }
+    void initialize() {
+        out.mode_display=in.mode_request;
+        if(!legacy_v1 && out.mode_display==6) out.status_word=base_status() | homing_bits(false,true,false);
+    }
     void step(double h) {
         if (!std::isfinite(h) || h<=0 || h>.1) throw std::invalid_argument("Invalid step size");
         if (in.quick_stop_option!=2 || in.quick_stop_deceleration<=0)
@@ -48,6 +63,8 @@ public:
             throw std::invalid_argument("Invalid Jog velocity");
         dt=h;cw=in.control_word;halt=(cw&0x100)!=0;
         const auto old=state; transition();
+        // Capture a fault interrupting Homing before cancel() clears the active move.
+        if(!legacy_v1) home_error=state==Fault && (home_active || home_error);
         if(state==QuickStop) {
             if(old!=QuickStop) begin_stop(Quick,in.quick_stop_deceleration);
             step_stop();
@@ -97,8 +114,15 @@ public:
         }
         if((pp_active || velocity_active) && has_limits && out.actual_position>=lo && out.actual_position<=hi) warning=false;
         out.status_word=base_status();
-        if(reached) out.status_word|=0x400;
-        if(ack && out.mode_display==1) out.status_word|=0x1000;
+        if(!legacy_v1 && out.mode_display==6) {
+            // With zero home offset, attaining the reference also ends motion.
+            // Release B12 on rearm without losing the independent B15 reference.
+            if(!(cw&0x10) || halt) reached=false;
+            out.status_word|=homing_bits(reached,!moving(),home_error);
+        } else {
+            if(reached) out.status_word|=0x400;
+            if(ack && out.mode_display==1) out.status_word|=0x1000;
+        }
         if(moving()) out.status_word|=0x100;
         if(warning) out.status_word|=0x880;
         if(referenced) out.status_word|=0x8000;
@@ -113,7 +137,7 @@ private:
     uint16_t previous=0,cw=0;
     bool halt=false,has_pp=false,pp_active=false,ack=false,armed=false;
     bool velocity_active=false,rearm=false,has_limits=false,home_active=false,referenced=false;
-    bool reached=false,warning=false,jog_active=false;
+    bool reached=false,warning=false,jog_active=false,home_error=false;
     double jog_low=0,jog_high=0,jog_legacy=0;
     Stop stop=None;
     double eps() const {return 1e-9*scale;}
@@ -156,7 +180,7 @@ private:
     }
     void apply_mode() {
         if(in.mode_request==out.mode_display || moving())return;
-        out.mode_display=in.mode_request;has_pp=false;ack=false;reached=false;has_limits=false;jog_active=false;
+        out.mode_display=in.mode_request;home_error=false;has_pp=false;ack=false;reached=false;has_limits=false;jog_active=false;
     }
     void limits() {
         if(in.position_min>in.position_max) throw std::invalid_argument("Reversed limits");

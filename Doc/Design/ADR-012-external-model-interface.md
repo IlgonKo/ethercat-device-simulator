@@ -67,7 +67,7 @@ EtherCAT Slave는 Omniverse의 응답이나 계산 완료를 기다리지 않고
 ### M3 공통 실행 원칙 — 2026-12-21 리뷰 반영
 
 1. **운전 재개 방지** — 통신 장애 시 Omniverse의 Simulation Runtime이 모델 측에서 이전 축 운전을 취소하고 새 복구 절차 전까지 재개를 차단한다. 필요한 기능이 FMU에 없으면 모델 측 Wrapper가 보완한다. DTC의 합성 Fault와 모델의 실제 운전 취소를 각각 검증한다.
-2. **필수 전이 관측** — 배율과 한 번에 처리한 Step 수에 관계없이 공통 어댑터가 관측해 전달한 Fault Reset의 CW B7 상승·해제와 재Homing의 SW B15 해제·재설정을 상대방이 관측할 수 있어야 한다. 최종 이미지만으로 사라지는 전이는 실행부와 공통 어댑터가 협력해 보존한다. 원시 UDP 계층은 CiA 402를 해석하지 않는다. [ADR-013](ADR-013-drive-model-interface.md)의 상태 의미와 최신 이미지 원칙은 유지한다.
+2. **Fault Reset과 Homing** — 배율과 Step 일괄 처리 횟수에 관계없이 모델은 공통 어댑터가 관측해 전달한 CW B7 상승·해제를 관측할 수 있어야 한다. Homing은 현재 유효한 모드와 Statusword로 판단하므로 중간 B15 전이를 보존하지 않는다. UDP 계층은 CiA 402를 해석하지 않는다. [드라이브 계약](ADR-013-drive-model-interface.md)을 따른다.
 3. **장애 범위** — 정상적으로 계산된 개별 장치의 Fault는 해당 장치에 한정한다. 한 인스턴스의 실행 실패라도 공통 Step을 완료할 수 없으면 같은 Simulation Clock을 공유하는 전체 가상장치에 Model Execution Fault를 적용한다. 실제 장치의 정지·복구 정책은 상위 제어 경로에서 담당한다.
 
 ### 프로파일별 공통 어댑터
@@ -358,7 +358,7 @@ DT Demo 예시에서 실린더 블록은 방향별로 각각 14바이트(5 + 7 +
 
 양방향에서 주기 데이터의 유효성 검사와 WD 갱신을 구분한다. Watchdog 만료 및 재연결 시에는 아래 세션 정책을 적용한다. 이전 세션의 상태를 초기값으로 사용하지 않는다.
 
-양쪽은 최신 유효 이미지로 교환하며 Omniverse가 모든 입력을 FIFO로 처리할 필요는 없다. [ADR-013](ADR-013-drive-model-interface.md)에 따라 DTC의 공통 어댑터는 축별 B7 유지 규칙과 B15 ON 지연(TON)을 적용한다. B15 OFF는 즉시 반영하고 ON은 실제 시간으로 100 ms 연속 유지된 뒤 반영한다. Omniverse 실행부는 Step 경계에서 필수 전이의 관측을 보장한다. 통신 모듈은 이 비트들을 해석하지 않는다. Remote I/O의 순간 펄스와 모든 중간 지령의 관측은 보장하지 않는다. Remote I/O에도 공통 2 ms Step을 적용한다.
+양쪽은 최신 유효 이미지로 교환한다. [ADR-013](ADR-013-drive-model-interface.md)에 따라 공통 어댑터는 축별 CW B7 유지 규칙을 적용한다. 정상 운전에서 DTC는 유효한 Statusword를 그대로 전달한다. Emulator와 Omniverse는 Homing 중간 상태의 개별 전송, B15 유지·지연 또는 배율별 Homing 시간 보정을 하지 않는다. 모든 입력을 FIFO로 처리할 필요는 없다. Remote I/O의 순간 펄스와 모든 중간 지령의 관측은 보장하지 않는다. Remote I/O에도 공통 2 ms Step을 적용한다.
 
 ## 통신 세션 초기화 및 재연결
 
@@ -498,7 +498,7 @@ DEVICE_SIMULATOR_MODEL_RETRY_INTERVAL_MS=1000
 | SDO | Identity, PDO 매핑, DTC가 관리하는 파라미터와 Statusword를 읽을 수 있다. 모델 실시간 조회나 적용이 필요한 요청은 SDO Abort로 처리한다. |
 | Fault Reset | 장애 중에는 해제하지 않는다. B7 유지 상태와 대기 요청을 폐기한다. 장애 중 받은 Reset을 복구 시 재생하지 않는다. |
 
-Statusword의 드라이브 상태를 Fault로 변경하고 B10 Target Reached와 B12 Set-point Acknowledge를 해제한다. B7 Warning, B8 Moving, B11 Internal Limit Active, B15 Referenced는 마지막 유효 상태를 유지한다. B8과 B15도 장애 직전의 값이다. F-KR 상태 표현에서는 `(SW & 0x006F) == 0x0008`이어야 하며 B10과 B12는 모두 0이어야 한다.
+Statusword의 드라이브 상태를 Fault로 변경하고 B10 Target Reached와 B12(PP 수락 또는 Homing attained)를 해제한다. B7 Warning, B8 Moving, B11 Internal Limit Active, B15 Referenced는 마지막 유효 상태를 유지한다. B8과 B15도 장애 직전의 값이다. F-KR 상태 표현에서는 `(SW & 0x006F) == 0x0008`이어야 하며 B10과 B12는 모두 0이어야 한다.
 
 기존 RF-018의 로컬 Host 장애 처리식 `(SW & ~0x106F) | 0x0008`은 B10을 유지한다. M3 구현에서는 B10까지 명시적으로 지우도록 검증한다. 이 차이는 기존 시험의 완료 판정에 영향을 주지 않는다.
 
@@ -614,7 +614,7 @@ Omniverse와의 UDP 세션이 무효인 동안에는 OFF/0을 포함한 주기 �
 - FMU·Wrapper 실행 실패로 공통 Step이 완료 불가능하거나, 통신이 유효한데도 전체 계산이 지속적으로 뒤처지면 동일한 Simulation Clock을 공유하는 모든 가상장치에 Model Execution Fault를 적용한다. 실제 EtherCAT 통신이 정상이면 Slave와 PDO·SDO 응답, WKC를 유지한다. 가상축은 기존 모델 장애 시의 Fault 표시와 피드백 보존, Remote I/O는 기존 입력 유지 및 CPX 진단 정책을 따른다. 공통 실행 실패와 지속적인 성능 부족은 진단 원인을 구분한다. 개별 드라이브 고장이나 CPX 채널 오류로 보고하지 않는다. 전체 Model Execution Fault가 유지되면 통신 복구만으로 축이나 I/O 계산을 재개하지 않는다.
 - WD 진행이 끊기면 기존 Watchdog 만료 및 재연결 정책을 적용한다. 통신 재연결만으로 기존 Model Execution Fault를 해제하지 않는다.
 
-WD는 실제 시간 기준의 통신 감시용이다. 패킷 수신과 WD 진행, 모델 Step 완료, 개별 운전 명령 수락은 각각 구분한다. 여러 Step 후 반환된 최종 상태만으로 중간 전이를 관측할 수 없으므로 [ADR-013](ADR-013-drive-model-interface.md)의 Fault Reset과 재Homing 조건을 가속 시에도 검증한다.
+WD는 실제 시간 기준의 통신 감시용이다. 패킷 수신과 WD 진행, 모델 Step 완료, 개별 운전 명령 수락은 각각 구분한다. 가속 시에도 [ADR-013](ADR-013-drive-model-interface.md)의 B7 상승·해제와 중간 출력 없이 완료되는 재Homing을 검증한다.
 
 ### Omniverse와 FMU의 호환성 경계
 
@@ -622,7 +622,7 @@ WD는 실제 시간 기준의 통신 감시용이다. 패킷 수신과 WD 진행
 - Omniverse 측 통신부는 USD 속성으로 매핑한 입출력과 [ovFMI 공개 API](https://github.com/NVIDIA-Omniverse/ovfmi/blob/main/docs/api.md)를 사용한다. 실행부가 `step_sync(0.002)`로 동작 모델을 진행하고, 연결된 PhysX 계산 순서와 피드백 시점을 조율한다. ovFMI 자체 수정이나 내부 API 의존은 피한다.
 - 목표·완료 Step은 DTC와 Omniverse 간 실행 제어 정보다. 배율을 Omniverse로 전달하지 않는다. FMU의 입출력에 배율·목표 Step을 추가하지 않으며 제조사별 자료형·기능 차이는 기존 모델 측 Wrapper의 책임으로 유지한다.
 
-**미결 사항**은 OD 주소·자료형, 실행부의 상세 장애 코드표와 배율 적용 확인 절차, 재연결 시 기준점 정렬, 구성·결과 저장 형식과 수동 재실행의 조작 경로, 운전 재초기화 세부 절차, 필수 전이 보존 방식, 지속 지연 판정 기준과 명시적 복구 절차다.
+**미결 사항**은 OD 주소·자료형, 실행부의 상세 장애 코드표와 배율 적용 확인 절차, 재연결 시 기준점 정렬, 구성·결과 저장 형식과 수동 재실행의 조작 경로, 운전 재초기화 세부 절차, B7 유지 중 재요청 처리, 지속 지연 판정 기준과 명시적 복구 절차다.
 
 ## M3 구현 및 검증 추적
 
