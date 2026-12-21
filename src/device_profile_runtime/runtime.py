@@ -1,5 +1,6 @@
 """One device image per local request. UDP reception is independent of IPC."""
 import struct
+from time import monotonic_ns
 
 from functional_model.diagnostics.logging import log
 from functional_model.diagnostics.fault import Diagnostic
@@ -10,8 +11,9 @@ from .projection import Drive, IO, StationImage
 
 
 class Runtime(Devices):
-    def __init__(self, config, store, *, client=None, target_step=None):
+    def __init__(self, config, store, *, client=None, target_step=None, clock_ns=monotonic_ns):
         self.client = None
+        self.clock_ns = clock_ns
         self.target_step = target_step or (lambda latest: latest.step)
         super().__init__(config, store)
         try:
@@ -23,6 +25,7 @@ class Runtime(Devices):
             self.request_id = self.sent = self.discarded = 0
             self.state = self.published = self.last_session = None
             self.comm_fault = False
+            self.reset_generation = None
             self.diagnostics = []
             if config.interfaces:
                 self.client = client or Client(config.interfaces, **config.transport)
@@ -88,11 +91,26 @@ class Runtime(Devices):
         c = self.client
         # Freeze one immutable output only. No request/reply wait, local step
         # loop or time advance. RF-031 supplies the simulation target later.
-        rows = tuple(self.drives[name].inputs() if code == DRIVE
-                     else self.io.inputs(name,code) for name,code in self.config.interfaces)
+        rows = [self.drives[name].inputs() if code == DRIVE
+                else self.io.inputs(name,code) for name,code in self.config.interfaces]
         with c.lock:
             c.tick()
-            image = c.cycle(rows, self.target_step(c.latest)) if c.state == 'ACTIVE' else None
+            image = None
+            if c.state == 'ACTIVE':
+                # Only the B7 hold depends on the active session. Keep OD
+                # conversion outside the receiver lock and use one clock sample.
+                generation = (c.session, c.latest.simulation_id)
+                if self.reset_generation != generation:
+                    for drive in self.drives.values():
+                        drive.reset.clear()
+                    self.reset_generation = generation
+                eligible = (c.clock_enabled and not self.comm_fault and not c.latest.error
+                            and self.last_session in (None, c.session))
+                now_ns = self.clock_ns() if eligible else None
+                for i, (name, code) in enumerate(self.config.interfaces):
+                    if code == DRIVE:
+                        rows[i] = self.drives[name].with_fault_reset(rows[i], now_ns)
+                image = c.cycle(rows, self.target_step(c.latest))
             state = (c.state, c.session, c.fault, image.status if image else None)
             running = c.clock_enabled
             wd = c.wd
@@ -147,6 +165,7 @@ class Runtime(Devices):
             return
         self.comm_fault = True
         for drive in self.drives.values():
+            drive.reset.clear()
             drive.publish({(0x6041,0):(int(drive.od.read(0x6041)) & ~0x146F) | 8})
         self.diagnostics.append(Diagnostic(
             'EXTERNAL_MODEL_UNAVAILABLE', 0, reason, source_type='model_host',

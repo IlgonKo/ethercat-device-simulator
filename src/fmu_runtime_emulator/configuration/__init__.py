@@ -8,8 +8,8 @@ from ..communication.wire import CYLINDER, DELAY, DRIVE, Layout, name_bytes
 
 ROOT = Path(__file__).resolve().parents[3]
 DRIVES = {
-    ("f_kr_cmmt", "linear"): "FKrCmmtLinear-linux.fmu",
-    ("f_kr_cmmt", "rotary"): "FKrCmmtRotary-linux.fmu",
+    ("f_kr_cmmt", "linear"): "FKrCmmtLinear-v2-linux.fmu",
+    ("f_kr_cmmt", "rotary"): "FKrCmmtRotary-v2-linux.fmu",
     ("copley_drive_sim", "linear"): "CopleyDriveSim-linux.fmu",
     ("copley_drive_sim", "rotary"): "CopleyDriveSim-linux.fmu",
 }
@@ -70,8 +70,10 @@ def _preset(data):
         _fields(cfg, ("mode",))
         mode = _name(cfg["mode"])
         expected = DRIVES.get((model, mode))
-        if not expected or data["wrapper"] != model or data["fmu"] != expected:
-            raise ValueError("incompatible drive model, mode, wrapper or FMU")
+        if not expected or data["wrapper"] != model:
+            raise ValueError(f"incompatible drive {model}, mode {mode} or wrapper {data['wrapper']}")
+        if data["fmu"] != expected:
+            raise ValueError(f"{model} {mode} requires {expected}, got {data['fmu']}")
         return model, DRIVE, expected, mode, {}
 
     # v1 IO presets are read in place. Never add drive files to the v1 tree.
@@ -100,29 +102,37 @@ def _preset(data):
 def load_instances(models=ROOT / "emulator/models.json", *,
                    presets=ROOT / "emulator/model_presets", io_presets=ROOT / "model_presets",
                    artifacts=ROOT / "model_artifacts"):
-    catalog = {}
-    for folder in (presets, io_presets):
-        for path in sorted(Path(folder).rglob("*.json")):
-            data = _read(path)
-            try:
-                entry = _preset(data)
-                key = _name(data["id"])
-                if key in catalog:
-                    raise ValueError(f"duplicate preset {key}")
-                catalog[key] = entry
-            except ValueError as exc:
-                raise ValueError(f"{path}: {exc}") from exc
-
     data = _read(Path(models))
     _fields(data, ("schema_version", "instances"))
     if type(data["schema_version"]) is not int or data["schema_version"] != 1:
         raise ValueError("unsupported instance schema")
     if not isinstance(data["instances"], list) or not data["instances"]:
         raise ValueError("nonempty instance list required")
-    result = []
-    for item in data["instances"]:
+    instances = data["instances"]
+    users = {}
+    for item in instances:
         _fields(item, ("name", "preset"), ("instance_config",))
-        name, key = _name(item["name"]), _name(item["preset"])
+        users.setdefault(_name(item["preset"]), []).append(_name(item["name"]))
+
+    catalog = {}
+    for folder in (presets, io_presets):
+        for path in sorted(Path(folder).rglob("*.json")):
+            data = _read(path)
+            key = data.get("id") if isinstance(data, dict) else None
+            try:
+                _name(key)
+                entry = _preset(data)
+                if key in catalog:
+                    raise ValueError(f"duplicate preset {key}")
+                catalog[key] = entry
+            except ValueError as exc:
+                names = users.get(key, []) if isinstance(key, str) else []
+                scope = f"{', '.join(names)}: " if names else ""
+                raise ValueError(f"{scope}{path}: {exc}") from exc
+
+    result = []
+    for item in instances:
+        name, key = item["name"], item["preset"]
         if key not in catalog:
             raise ValueError(f"{name}: unknown preset {key}")
         model, code, filename, mode, cfg = catalog[key]

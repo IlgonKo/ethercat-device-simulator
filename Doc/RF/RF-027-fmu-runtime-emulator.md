@@ -64,7 +64,7 @@ M3 축 프리셋 예시(`motor_controller/f_kr_cmmt/f_kr_cmmt_linear.json`)
   "schema_version": 2,
   "id": "f_kr_cmmt_linear",
   "model": "f_kr_cmmt",
-  "fmu": "FKrCmmtLinear-linux.fmu",
+  "fmu": "FKrCmmtLinear-v2-linux.fmu",
   "wrapper": "f_kr_cmmt",
   "config": {"mode": "linear"}
 }
@@ -115,9 +115,9 @@ Linux용 FMI 3.0 Co-Simulation FMU 5개를 대상으로 한다. 호환성은 FMU
 
 ### F-KR CMMT
 
-기존 두 FMU는 입력 17개와 출력 4개를 제공한다. RF-027에서는 Wrapper가 공통 입력 `quick_stop_mode`, `software_position_limit_min`, `software_position_limit_max`를 기존 FMU의 `quick_stop_option`, `position_min`, `position_max`에 각각 연결한다. 이름 변환으로 자료형이나 단위를 바꾸지 않는다.
+RF-027 완료 당시 두 FMU는 입력 17개와 출력 4개를 제공했다. 당시 Wrapper는 공통 입력 `quick_stop_mode`, `software_position_limit_min`, `software_position_limit_max`를 기존 FMU의 `quick_stop_option`, `position_min`, `position_max`에 각각 연결했다. 이때 자료형과 단위는 유지했다.
 
-[RF-029](RF-029-cia402-drive-common-adapter.md)에서 두 FMU의 변수명을 공통 계약에 맞추고 [TD-009](../TD/TD-009-f-kr-fault-reset-rising-edge.md)의 Fault Reset 상승 에지 처리와 함께 재빌드한다. PP·PV·Jog·가상 Homing 및 정지·복구 동작은 해당 단계에서 공통 어댑터와 연동 검증한다.
+[RF-029](RF-029-cia402-drive-common-adapter.md) 3단계부터 두 프리셋은 [TD-009](../TD/TD-009-f-kr-fault-reset-rising-edge.md) 및 TD-010을 적용한 v2를 사용한다. Wrapper는 공통 변수명을 직접 사용하며 v1 대체 경로는 없다. [연동 검증 결과](../Validation/RF-029/2026-12-21-drive-adapter.md)에 검증 범위를 기록했다.
 
 ### Copley Drive Sim
 

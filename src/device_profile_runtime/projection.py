@@ -36,6 +36,40 @@ def values_list(items):
     return [dict(index=i, subindex=s, data=v) for (i,s),v in items.items()]
 
 
+class FaultResetPulse:
+    """Stretch only observed CW B7 edges on the external image, never in the OD."""
+
+    MASK = 0x0080
+    HOLD_NS = 100_000_000
+
+    def __init__(self):
+        self.clear()
+
+    def clear(self):
+        # Require a new Low sample after startup, deactivation or link loss.
+        self.previous = True
+        self.high = False
+        self.until = 0
+
+    def apply(self, word, now_ns):
+        if now_ns is None:
+            self.clear()
+            return word & ~self.MASK
+        requested = bool(word & self.MASK)
+        rising = requested and not self.previous
+        self.previous = requested
+        if now_ns >= self.until:
+            if self.high:
+                # Count the full Low interval from the first Low image, even
+                # if there was an IPC gap. Never replay an edge seen while busy.
+                self.high = False
+                self.until = now_ns + self.HOLD_NS
+            elif rising:
+                self.high = True
+                self.until = now_ns + self.HOLD_NS
+        return word | self.MASK if self.high else word & ~self.MASK
+
+
 class Drive:
     def __init__(self, axis):
         self.axis = axis
@@ -45,6 +79,7 @@ class Drive:
         self.tx = {k:e for k,e in axis.entries.items() if e['tx']}
         self.sequence = 0
         self.writes = {}
+        self.reset = FaultResetPulse()
         self.active = False
 
     def prepare(self, item):
@@ -68,9 +103,11 @@ class Drive:
         if not self.active:
             self.od.write_internal(0x6040,0)
 
+    def with_fault_reset(self, row, now_ns):
+        word = self.reset.apply(row[0], now_ns if self.active else None)
+        return row if word == row[0] else (word, *row[1:])
+
     def inputs(self):
-        # The receiver gates execution until START. Never invent a command
-        # from transport state or replay a Controlword from a previous sample.
         cw = int(self.od.read(0x6040)) if self.active else 0
 
         def physical(i,s):

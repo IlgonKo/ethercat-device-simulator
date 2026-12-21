@@ -1,7 +1,7 @@
 # RF-029 — CiA 402 Drive 공통 어댑터 (CiA 402 Drive Common Adapter)
 
 - 현재 상태: **진행 중**
-- 상태 상세: M3 Phase 2 · 1~2단계 완료 · 3단계 Emulator Wrapper 및 DTC 공통 어댑터 연동 예정
+- 상태 상세: M3 Phase 2 · 1~3단계 완료 · 4단계 Docker 자동 통합 시험 예정
 - 등록일: 2026-12-21
 - 선행 작업: [RF-027](RF-027-fmu-runtime-emulator.md), [RF-028](RF-028-device-profile-runtime.md)
 - 관련 문서: [ADR-012](../Design/ADR-012-external-model-interface.md) · [ADR-013](../Design/ADR-013-drive-model-interface.md) · [M3 구현 계획](../project-plan.md) · [RF 목록](README.md)
@@ -39,10 +39,10 @@ F-KR 모델의 입출력 계약과 동작이 바뀌므로 기존 모델을 v1, M
 | 기존 v1 운영 이미지 및 복구용 | `FKrCmmtLinear-linux.fmu` | `FKrCmmtRotary-linux.fmu` |
 | 이 브랜치의 로컬 Soft ESC, 3단계 이후 M3 Emulator 및 향후 Omniverse | `FKrCmmtLinear-v2-linux.fmu` | `FKrCmmtRotary-v2-linux.fmu` |
 
-- 로컬 Soft ESC의 `bash scripts/docker/build.sh`와 `bash scripts/docker/start.sh --build`는 [동일한 Dockerfile](../../docker/Dockerfile)에서 v2 두 모델을 빌드하고 시험한 파일을 그대로 패키징한다. `.env`의 모델 ID는 `f_kr_cmmt`를 유지한다. 외부 FMU 경로를 지정할 때도 해당 v2 파일이 필요하다. 별도 M3 Emulator의 프리셋·Wrapper 전환은 3단계에서 진행한다.
+- 로컬 Soft ESC의 `bash scripts/docker/build.sh`와 `bash scripts/docker/start.sh --build`는 [동일한 Dockerfile](../../docker/Dockerfile)에서 v2 두 모델을 빌드하고 시험한 파일을 그대로 패키징한다. `.env`의 모델 ID는 `f_kr_cmmt`를 유지한다. 외부 FMU 경로를 지정할 때도 해당 v2 파일이 필요하다. 3단계에서 별도 M3 Emulator의 프리셋과 Wrapper도 v2로 전환했다.
 - [빌드 스크립트](../../scripts/models/build-f-kr-cmmt-fmus.py)는 두 버전의 출력물을 같은 `model_artifacts/`에 구분해 보관할 수 있도록 한다. v2를 빌드할 때 v1의 파일명·바이너리·빌드 이력을 보존한다.
 - [소스 폴더](../../model_sources/motor_controller/f_kr_cmmt/)는 복제하지 않는다. `main`에서 v1을 유지보수하고 `feature/m3-external-model-runtime`에서 v2를 개발한다. 운영본 재현을 위해 v1 유지보수 기준 커밋(`4ffccfe`)을 Git 태그 `f-kr-cmmt-v1`으로 보존했다. 기존 `v1.0.0` 태그에는 이후 적용한 Fault 유지 및 Jog 속도 수정이 빠져 있다.
-- [직선축 프리셋](../../emulator/model_presets/motor_controller/f_kr_cmmt/f_kr_cmmt_linear.json)과 [회전축 프리셋](../../emulator/model_presets/motor_controller/f_kr_cmmt/f_kr_cmmt_rotary.json)의 `fmu`를 해당 v2 파일명으로 변경한다. 프리셋 ID, 축 인스턴스 이름, DTC의 `.env`와 UDP 형식은 유지한다.
+- [직선축 프리셋](../../emulator/model_presets/motor_controller/f_kr_cmmt/f_kr_cmmt_linear.json)과 [회전축 프리셋](../../emulator/model_presets/motor_controller/f_kr_cmmt/f_kr_cmmt_rotary.json)의 `fmu`를 해당 v2 파일명으로 변경했다. 프리셋 ID, 축 인스턴스 이름, DTC의 `.env`와 UDP 형식은 유지한다.
 - [Emulator 설정 검증](../../src/fmu_runtime_emulator/configuration/__init__.py)과 [F-KR Wrapper](../../src/fmu_runtime_emulator/wrappers/f_kr_cmmt/)는 축 종류와 v2 입출력 계약을 확인한다. v2가 없거나 호환되지 않으면 해당 축과 원인을 표시하고 v1로 자동 대체하지 않는다.
 
 | 변경 사항 | 기존 v1 | M3용 v2 |
@@ -61,9 +61,11 @@ F-KR 모델의 입출력 계약과 동작이 바뀌므로 기존 모델을 v1, M
 - 직선·회전 FMU는 축별로 새 상승 에지에서 한 번만 Reset을 시도한다. 기동·재연결 시 이미 High인 입력을 새 요청으로 취급하지 않으며, High 유지 중 재발한 Fault는 다음 상승 에지까지 유지한다. 통신·실행부 장애는 축 Reset으로 해제하지 않는다.
 - IPC 사이에서 누락된 펄스는 복원하거나 자동 재전송하지 않는다. 사용자가 원인과 축 상태를 확인한 뒤 수동으로 다시 요청한다. 별도 명령 큐나 전달 확인 메시지를 추가하지 않는다.
 
+3단계에서 적용한 B7 유지 규칙은 [ADR-013](../Design/ADR-013-drive-model-interface.md)을 따른다. 유지 중 새 상승은 버리며 예약하지 않는다. High가 지속되어도 첫 ON 구간 종료 후 Low로 내린다. OFF는 실제 첫 Low 이미지부터 센다. 세션·모델 실행 세대 변경 또는 축 비활성화 후 Low를 확인해야 다시 요청할 수 있다.
+
 ## Homing 처리 — Motion Server TD-061 연계
 
-[TD-010](../TD/TD-010-f-kr-homing-statusword.md)에서 직선·회전 FMU의 Homing 상태 생성을 수정한다. 최초 Homing과 재Homing의 정상 종료 기준은 같다. Start 송신 후 실제 적용 모드가 Homing(`0x6061=6`)인 유효한 피드백에서 B13=0, B12=1, B10=1일 때만 정상 종료다. [ADR-013의 상태표](../Design/ADR-013-drive-model-interface.md)를 따른다.
+[TD-010](../TD/TD-010-f-kr-homing-statusword.md)에서 직선·회전 FMU의 Homing 상태 생성을 수정했다. 최초 Homing과 재Homing의 정상 종료 기준은 같다. Start 송신 후 실제 적용 모드가 Homing(`0x6061=6`)인 유효한 피드백에서 B13=0, B12=1, B10=1일 때만 정상 종료다. [ADR-013의 상태표](../Design/ADR-013-drive-model-interface.md)를 따른다.
 
 | 담당 | 적용할 동작 |
 | --- | --- |
@@ -74,21 +76,35 @@ F-KR 모델의 입출력 계약과 동작이 바뀌므로 기존 모델을 v1, M
 
 B15는 완료 판정에 포함하지 않는다. Copley의 고정 B15도 Homing 완료 근거로 사용할 수 없다. Copley의 지원 범위는 [RF-027](RF-027-fmu-runtime-emulator.md)을 유지한다.
 
+## 3단계 호환성 판정
+
+| 기능 | F-KR 직선·회전 v2 | Copley Drive Sim |
+| --- | --- | --- |
+| 입력 17개·출력 4개 | 공통 이름·타입·단위 직접 지원 | Wrapper에서 이름·단위·카운트 변환. 공통 항목 중 일부만 적용 |
+| PP, Enable·Disable, Fault·Reset | 직접 지원. B7 유지 시간은 DTC에서 처리 | 기존 FMU 지원. Wrapper가 Disable 뒤 이전 PP의 재실행을 차단하고 새 시작을 기다림 |
+| 속도와 가감속 | 독립 설정 | Wrapper가 프로파일 속도·가속도를 변환. 가속도와 감속도가 같아야 함 |
+| PV·Jog·가상 Homing | 직접 지원. 전체 경로의 운전 시험은 4~5단계 | 미지원. 요청 시 해당 축 Fault. Wrapper가 B15를 1로 고정하며 Homing 완료 의미는 없음 |
+| Halt·Quick Stop·한계·도달 설정 | 모델 동작 및 설정은 ADR-013 기준 | Halt는 Wrapper가 무시. Quick Stop 설정·소프트웨어 한계·속도 한계·도달 창은 공통 입력으로 설정할 수 없음 |
+| CSP | 선택 기능. 이번 단계 확인 범위 밖 | 미지원 |
+| B8 Moving·B7 유지 중 Fault 재발 동등성 | F-KR 코어 및 B7 유지 처리 개별 검증 | F-KR과의 동등성 미확인 |
+
+Copley는 PP 중심의 제한적 호환 모델이다. 두 축 종류의 Interface Type은 모두 `0x0001`이다. Emulator는 프리셋과 FMU의 축 종류를 대조하지만, DTC 설정과 Emulator 프리셋이 서로 다른 축 종류를 지정했는지는 기존 UDP 요청만으로 검출할 수 없다. 구성 시 인스턴스별로 확인한다.
+
 ## 완료 기준
 
 - [x] v1 유지보수 기준을 태그로 보존한다. v2 직선·회전 FMU 빌드 전후에 기존 v1 파일과 해시가 같고 운영 설정은 유지되는지 확인한다.
-- [ ] 두 축의 M3 프리셋이 v2를 선택하는지 확인한다. 입력 17개·출력 4개의 이름, 타입, 단위를 대조하고 v1 혼입·축 종류 불일치·파일 누락을 검출한다.
-- [ ] 직선·회전축의 입출력 타입·부호·단위, 축별 독립성, SDO/PDO 갱신과 기존 파라미터 의미를 검증한다.
+- [x] 두 축의 M3 프리셋이 v2를 선택하는지 확인한다. 입력 17개·출력 4개의 이름, 타입, 단위를 대조하고 v1 혼입·축 종류 불일치·파일 누락을 검출한다.
+- [x] 직선·회전축의 입출력 타입·부호·단위, 축별 독립성, SDO/PDO 갱신과 기존 파라미터 의미를 검증한다.
 - [ ] Windows Motion Server에서 물리 EtherCAT을 통해 에뮬레이터의 단일 F-KR 축을 운전한다. PP 수락·도달, PV·Jog, 가상 Homing, 정지와 재시작 조건을 확인한다.
 - [ ] B7의 실제 상승·해제, High 유지 중 Fault 재발, IPC에서 놓친 요청의 수동 재시도를 확인한다. 자동 해제·자동 재전송 없이 Reset 후 준비 전이와 명시적 Enable을 검증한다. 배율별 회귀는 RF-031·033에서 반복한다.
 - [ ] 직선·회전 FMU에서 준비·진행·중단·성공과 PP 전환 시 B12의 역할을 검증한다. 오류와 원점 획득 후 목표 미도달을 포함한 모든 조합을 모의 피드백으로 대조한다. B13=1 또는 B12=1·B10=0에서 정상 복원하지 않는다.
 - [ ] 한 Step에 끝난 Homing과 여러 Step 중 최종 출력만 전달된 재Homing을 시험한다. 진행 상태와 B15 OFF가 보이지 않아도 정상 종료를 확인하고 B4 해제와 이전 모드 복원을 완료해야 한다. PDO·SDO의 Statusword는 동일해야 한다.
 - [ ] Start 반영을 지연하고 이전 완료값을 다시 전달한다. 모드 재진입과 같은 모드에서 재요청하는 경로를 구분한다. 원점이 달라지는 시험에서 새 좌표가 적용되기 전에 이전 모드로 복원하지 않고, B4 High 유지 중 재시작하지 않아야 한다. 위치 비교는 시험 검증에만 사용한다.
-- [ ] F-KR 두 v2 FMU의 회귀 결과와 Copley 호환성 표를 남긴다. CSP 확장은 이번 필수 범위에서 제외한다.
+- [x] F-KR 두 v2 FMU의 회귀 결과와 Copley 호환성 표를 남긴다. CSP 확장은 이번 필수 범위에서 제외한다.
 
 ## 검증 기록
 
 - [변경 전 F-KR FMU 확인 결과](../Validation/RF-029/2026-12-21-homing-baseline.md)에서 직선·회전축 모두 완료 시 B12 누락을 확인했다.
 - [TD-010 검증 결과](../Validation/RF-029/2026-12-21-td-010-homing.md)에서 두 v2 FMU의 최초·재Homing과 PP 복귀를 확인했다. 시험 도구가 직접 모드를 변경했다. TD-061 서버의 완료 판정과 복원은 4~5단계에서 확인한다.
 - [TD-009 검증 결과](../Validation/RF-029/2026-12-21-td-009-fault-reset.md)에서 직선·회전축의 B7 상승 에지 처리와 Fault 재발 시 유지, 재활성화 후 이전 명령 취소를 확인했다. 두 v2 FMU에 입력명 3개, Homing 및 Fault Reset 수정을 모두 적용했다.
-- 3단계에서 Emulator 프리셋과 Wrapper를 함께 변경한다. DTC 어댑터의 실제 시간 기준 100 ms ON·OFF 유지와 전송 경로의 누락·재시도는 통합 검증 범위다.
+- [3단계 연동 시험](../Validation/RF-029/2026-12-21-drive-adapter.md)에서 Emulator의 v2 전용 바인딩, DTC 변환, 축별 B7 유지·누락·재시도, 최신 피드백과 Copley 제한 범위를 검증했다. 4단계에서는 두 컨테이너 간 운전 시나리오, 지연·중간 상태 누락 및 모드 복원을 확인한다.

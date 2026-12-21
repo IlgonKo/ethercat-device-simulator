@@ -47,6 +47,12 @@ PYSOEM_DC_ENABLED=0
 
 Expect four slaves in OP and a working counter of 12. The test endpoint can establish a session while simulation remains at Step 0. In that case the drives stay at `0x0040` and the initial drive state checks in Motion Server report warnings. An EtherCAT OP state alone does not confirm that the drives can move.
 
+## CiA 402 drive inputs and feedback
+
+The [RF-029 adapter](../Doc/RF/RF-029-cia402-drive-common-adapter.md) converts OD values to SI units, including degrees to radians for rotary axes. Match the axis mode to the [emulator preset](../emulator/README.md). The name and drive interface alone cannot distinguish the two physical dimensions.
+
+For a running simulation, a new Controlword bit 7 rising edge seen in an active axis snapshot produces at least 100 ms High followed by at least 100 ms Low on the external image. The original OD and all other bits retain the master's values. An edge during either interval is discarded. A held High cannot retrigger a reset. A new session, disabled axis image or communication fault cancels the hold. Check the fault before issuing a fresh request. The runtime forwards the latest valid Statusword without a delay on bit 15. Homing completion uses the current mode and bits 13, 12 and 10.
+
 ## Current boundary
 
 The M3 image exchanges I/O and drive data with the external endpoint. It keeps the latest completed Step as its target. Only the automated peer tests explicitly initialize and start a simulated run and advance targets. The product simulation clock follows in RF-031. A watchdog fault remains latched on the virtual drives across reconnects. Full recovery follows in RF-032. See the [automated tests](../Doc/Validation/RF-028/2026-12-21-runtime.md) and [physical EtherCAT results](../Doc/Validation/RF-028/2026-12-21-physical.md) for scope and measurements.

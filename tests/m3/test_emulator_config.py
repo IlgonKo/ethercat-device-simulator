@@ -27,6 +27,26 @@ class ConfigTest(unittest.TestCase):
         self.assertEqual(len({s.artifact for s in mixed}), 5)
         self.assertEqual(mixed[1].mode, "rotary")
 
+    def test_v2_only_with_axis_diagnostics(self):
+        folder = self.root / "catalog"
+        folder.mkdir()
+        for mode in ("linear", "rotary"):
+            preset_id = "f_kr_cmmt_" + mode
+            axis = dict(name="axis_" + mode, preset=preset_id)
+            spec, = self.load([axis])
+            self.assertEqual(spec.artifact.name, f"FKrCmmt{mode.title()}-v2-linux.fmu")
+            legacy = spec.artifact.name.replace("-v2", "")
+            (self.root / legacy).touch()
+            spec.artifact.unlink()
+            with self.assertRaisesRegex(FileNotFoundError, axis["name"] + ".*" + spec.artifact.name):
+                self.load([axis])
+            spec.artifact.touch()
+            preset = next((ROOT / "emulator/model_presets").rglob(preset_id + ".json"))
+            data = json.loads(preset.read_text())
+            (folder / "only.json").write_text(json.dumps(dict(data, fmu=legacy)))
+            with self.assertRaisesRegex(ValueError, axis["name"] + ".*requires.*v2"):
+                self.load([axis], presets=folder)
+
     def test_invalid_instances(self):
         axis = dict(name="x", preset="f_kr_cmmt_linear")
         for items in ([], [axis, axis], [dict(axis, name="bad name")],

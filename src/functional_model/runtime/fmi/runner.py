@@ -9,7 +9,8 @@ from numbers import Integral, Real
 
 
 class Fmi3Runner:
-    def __init__(self, artifact, signature, instance_name='drive', *, initial_values=None, fixed_step=None):
+    def __init__(self, artifact, signature, instance_name='drive', *, initial_values=None, fixed_step=None,
+                 validate_description=None):
         # IO opts into an integer-tick clock. Drive adapters retain variable dt.
         if fixed_step is not None and (not math.isfinite(fixed_step) or fixed_step <= 0):
             raise ValueError('FMU fixed step must be finite and positive')
@@ -31,6 +32,8 @@ class Fmi3Runner:
                 v = self.variables.get(name)
                 if v is None or (v.type, v.causality) != (kind, causality) or v.dimensions:
                     raise ValueError(f'FMU variable contract mismatch: {name}')
+            if validate_description is not None:
+                validate_description(md)
             extract(str(artifact), unzipdir=self._folder.name)
             self._fmu = FMU3Slave(guid=md.guid, modelIdentifier=md.coSimulation.modelIdentifier,
                                  unzipDirectory=self._folder.name, instanceName=instance_name)

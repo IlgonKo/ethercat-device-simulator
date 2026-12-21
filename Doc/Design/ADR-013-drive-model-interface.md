@@ -1,7 +1,7 @@
 # ADR-013 — CiA 402 Drive 동작 모델의 공통 입출력
 
 - **결정 상태** 채택 · 2026-12-18 · 2026-12-21 Motion Server TD-061의 Homing 규칙 반영
-- **적용 범위** M3 외부 실행용 Drive 모델 · [TD-010](../TD/TD-010-f-kr-homing-statusword.md) FMU 검증 완료 · 공통 어댑터 연동 전
+- **적용 범위** M3 외부 실행용 Drive 모델 · [TD-010](../TD/TD-010-f-kr-homing-statusword.md) FMU 검증 완료 · [RF-029 3단계 연동 시험](../Validation/RF-029/2026-12-21-drive-adapter.md) 완료
 - **통신 인터페이스** `interface_type = 0x0001` (CiA 402 Drive). 직선축과 회전축에 같은 코드를 사용한다. 전송 바이트는 Little Endian `01 00`이다.
 - **관련 문서** [ADR-012 외부 실행 구조](ADR-012-external-model-interface.md) · [프로젝트 계획](../project-plan.md)
 
@@ -141,7 +141,11 @@ F-KR의 상태 명령 판정 순서는 다음과 같다. 각 마스크는 상태
 3. 이어서 모델 입력 B7을 최소 **100 ms OFF**로 유지한다. 재시도에는 Master의 새 상승 에지가 필요하다. 동일 High의 반복 수신은 새 요청이 아니다. 새 요청을 전달할 때도 OFF 구간을 확보한다.
 4. 통신 장애 시 축별 유지 상태와 대기 요청을 폐기한다. 재연결 후 이미 올라가 있는 B7로 Reset하지 않는다. 복구 후 Low를 확인하고 새 상승 에지를 기다린다.
 
-100 ms는 실제 경과 시간 기준의 초기 설계값이다. Time Gear로 배율을 적용하지 않는다. 모델의 입력 관측 주기와 통신 지연을 측정해 검증한다. 유지 구간 내 여러 재요청의 처리와 Master가 High를 장시간 유지할 때의 세부 동작은 구현 전 확정한다.
+[RF-029 3단계](../RF/RF-029-cia402-drive-common-adapter.md)에서 적용한 세부 규칙은 다음과 같다.
+
+- 세션이 ACTIVE이고 모델 운전이 시작된 뒤 활성 축에서 Low를 먼저 확인한다. 첫 High는 무시한다. 축이 비활성화되거나 통신·실행부 장애가 발생하거나 세션 또는 모델 실행 세대가 바뀌면 기존 유지 상태를 폐기한다.
+- 유지 시간은 실제 단조 시계로 측정한다. Time Gear와 무관하다. 100 ms가 지난 첫 송신 이미지에서 Low로 바꾼 뒤 그 시점부터 100 ms를 다시 센다. IPC 간격이 길어져도 OFF 시간이 줄지 않는다.
+- 두 유지 구간에 들어온 추가 상승은 예약하지 않는다. Master가 계속 High여도 ON을 연장하지 않는다. OFF 구간이 끝나고 새로 관측한 상승에서만 다시 시작한다. 실제 FMU의 관측 여부는 실행 주기와 통신 지연에 따라 달라질 수 있다.
 
 ### Homing — Motion Server TD-061 연계
 
@@ -181,8 +185,8 @@ B7 유지 시간은 관측 기회를 늘린다. Watchdog 정상이나 UDP 수신
 
 M3의 공통 어댑터와 Homing 상태 계약은 [RF-029](../RF/RF-029-cia402-drive-common-adapter.md), F-KR FMU의 B7 상승 에지 처리는 [TD-009](../TD/TD-009-f-kr-fault-reset-rising-edge.md)에서 관리한다. [RF-032](../RF/RF-032-external-model-fault-recovery.md)에서 장애 복구를, [RF-033](../RF/RF-033-m3-ethercat-integration.md)과 [RF-034](../RF/RF-034-omniverse-runtime-integration.md)에서 실행 환경별 동작을 검증한다.
 
-- [F-KR CMMT의 기존 구현](../../model_sources/motor_controller/f_kr_cmmt/README.md)에서 `quick_stop_option` → `quick_stop_mode`, `position_min` → `software_position_limit_min`, `position_max` → `software_position_limit_max`로 변경한다. 이름만 변경하며 기존 자료형과 OD 의미는 유지한다. 소프트웨어 위치 한계와 기구 한계를 구분한다.
-- M3 구현 시 직선축·회전축 FMU를 모두 재빌드하고 공통 어댑터의 바인딩을 함께 검증한다. 현행 v1.0 FMU에는 기존 변수명이 남아 있다.
+- [F-KR CMMT의 기존 구현](../../model_sources/motor_controller/f_kr_cmmt/README.md)에서 `quick_stop_option` → `quick_stop_mode`, `position_min` → `software_position_limit_min`, `position_max` → `software_position_limit_max`로 변경했다. 기존 자료형과 OD 의미는 유지했다. 소프트웨어 위치 한계와 기구 한계를 구분한다.
+- 직선·회전축 v2 FMU와 공통 어댑터의 바인딩을 검증했다. M3 Emulator는 v1 FMU와 호환되지 않는 축 프리셋을 거부한다.
 - 토크 지령과 실제 토크·가속도·전류·추종 오차·오류 코드·모터 온도는 선택 확장 대상이다. 기구 한계, 외력 및 부하 토크 등 물리 연동은 별도 범위다.
 - DT Only / Sync, Time Gear, Step 크기, EtherCAT 주기, 통신 감시 정보는 위 변수에 포함하지 않는다. 실행과 시간 관리, 전체 가상장치의 비동기 일괄 교환은 [ADR-012](ADR-012-external-model-interface.md)를 따른다. 최초 연결과 재연결에서 Omniverse가 현재 출력을 먼저 보낸다. DTC는 첫 유효 출력 확인 후 `ACTIVE`부터 유효한 주기 IPC 요청마다 축당 입력 17개를 다른 축 및 Remote I/O와 함께 한 이미지로 전달한다. 축당 출력 4개는 같은 Simulation Step의 전체 출력 이미지가 유효할 때 함께 갱신한다. DTC가 수락한 공통 배율에 따라 Omniverse에 누적 목표 Step을 전달한다. 목표·완료 Step과 실행 시간은 통신 양단에서 처리하며 FMU 입력·출력에는 추가하지 않는다.
 

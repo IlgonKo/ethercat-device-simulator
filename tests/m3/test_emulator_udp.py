@@ -89,9 +89,12 @@ class UdpTest(unittest.TestCase):
         self.start()
         for i, cw in enumerate((6, 7, 15), 1):
             self.run_to(i, *([pp(cw)] * 3))
-        for tick, cw in ((4, 15), (55, 31)):
+        for tick, cw in ((4, 15), (54, 31), (55, 15)):
             home = pp(cw)._replace(mode_request=6)
-            self.run_to(tick, home, pp(15), home)
+            rotary, copley, linear = self.run_to(tick, home, pp(15), home)
+            for row in (rotary, linear):
+                self.assertEqual((row[1], row[0] & 0x3400), (6, 0x1400 if cw == 31 else 0x400))
+            self.assertEqual(copley[1], 1)
         self.run_to(56, pp(15), pp(15), pp(15))
         targets = (.003, -.001, .002)
         ack = self.run_to(57, *(pp(63, p) for p in targets))
@@ -112,9 +115,12 @@ class UdpTest(unittest.TestCase):
             self.run_to(i, pp(cw))
         self.run_to(4, pp(15)._replace(mode_request=6))
         home, = self.run_to(54, pp(31)._replace(mode_request=6))
-        self.assertTrue(home[0] & 0x8000)
-        self.run_to(55, pp(15))
-        ack, = self.run_to(56, pp(63, .002))
+        self.assertEqual((home[1], home[0] & 0x3400), (6, 0x1400))
+        self.assertTrue(home[0] & 0x8000)  # reference validity is separate
+        release, = self.run_to(55, pp(15)._replace(mode_request=6))
+        self.assertEqual((release[1], release[0] & 0x3400), (6, 0x400))
+        self.run_to(56, pp(15))
+        ack, = self.run_to(57, pp(63, .002))
         self.assertTrue(ack[0] & 0x1000)
         reached, = self.run_to(120, pp(15, .002))
         self.assertTrue(reached[0] & 0x400)

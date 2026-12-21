@@ -1684,3 +1684,9 @@ Halt bit8 거부 예외 제거, FMU 전달 시에만 bit8 마스킹. OD 원본 �
 - 운영 이미지에 적용한 [TD-010](TD/TD-010-f-kr-homing-statusword.md)과 [TD-009](TD/TD-009-f-kr-fault-reset-rising-edge.md)를 재빌드 후에도 유지하도록 `build.sh`와 `start.sh --build`의 공통 Dockerfile을 변경했다. 빌드 시험과 최종 이미지가 같은 직선·회전 v2 FMU를 사용한다. 로컬 어댑터에 v2 입력명과 Homing 완료 조건을 적용했다. 기존 `f_kr_cmmt` 설정과 외부 M3 Emulator 프리셋은 유지했다.
 - Edge-ubuntu에서 별도의 Compose 프로젝트, 격리 네트워크, 운영 설정·저장 데이터 사본으로 두 빌드 경로를 검증했다. 직선 3축과 CPX 1대가 정상 기동했고 직선·회전 FMU의 SHA-256이 각각 운영 v2와 일치했다. 직선 3축과 별도 회전축의 Homing, PP, 재Homing도 통과했다.
 - 시험용 컨테이너와 네트워크는 정리했다. 운영 컨테이너를 재시작하거나 실제 EtherCAT 버스에 명령을 보내지 않았다.
+
+## 2026-12-21 — RF-029 — 3단계 Emulator Wrapper와 DTC 공통 어댑터
+
+- [RF-029](RF/RF-029-cia402-drive-common-adapter.md) 3단계를 완료했다. F-KR 두 프리셋은 v2 전용이다. Wrapper는 축 종류, FMI 메타데이터와 공통 입출력을 검증한다. DTC는 Master의 OD를 보존하고 모델 입력의 B7에만 축별 최소 100 ms ON·OFF를 적용한다.
+- [시험 결과](Validation/RF-029/2026-12-21-drive-adapter.md)에 OD 변환, 패킷과 실제 FMU의 왕복, Copley 제한 범위, 단독 이미지 회귀와 로컬 UDP 결과를 기록했다. 기존 UDP 형식과 운영 설정은 유지했다.
+- 다음은 4단계 Docker 자동 통합 시험이다. Motion Server TD-061과 실물 버스 연계는 5단계에 진행한다.

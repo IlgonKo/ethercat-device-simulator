@@ -81,11 +81,11 @@ def validate(client, layout, seconds):
 
     for cw, state in ((6, 33), (7, 35), (15, 39)):
         exchange([drive(cw)] * axes, lambda _, row: row[0] & 0x6f == state)
-    for cw in (15, 31):
+    for cw in (15, 31, 15):
         exchange([drive(15) if name == "c" else drive(cw, mode=6)
                   for name, _ in layout[:axes]],
                  lambda i, row: layout[i][0] == "c" or
-                 (row[1] == 6 and (cw == 15 or row[0] & 0x8000)))
+                 (row[1] == 6 and (row[0] & 0x3400) == (0x1400 if cw == 31 else 0x400)))
     exchange([drive(15)] * axes, lambda _, row: row[1] == 1 and not row[0] & 0x1000)
 
     base = target
