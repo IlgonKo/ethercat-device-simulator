@@ -1617,3 +1617,9 @@ Halt bit8 거부 예외 제거, FMU 전달 시에만 bit8 마스킹. OD 원본 �
 - [RF-026](RF/RF-026-external-model-communication.md)의 별도 통신 모듈과 세션·Watchdog·제어 작업을 구현했다. 이름과 방향별 길이를 검증하고 전체 이미지 단위로 교환한다.
 - [검증 기록](Validation/RF-026/2026-12-21-udp.md) 기준 자동 시험 31건을 3회 통과했다. 별도 프로세스에서 실제 UDP로 3축·실린더 2개 신호를 교환했다. 기존 통합 시험의 실패·오류 목록은 기준 커밋과 동일했다.
 - 운영 버스와 컨테이너는 변경하지 않았다. 실제 M3 FMU 계산 및 EtherCAT 연동은 RF-027 이후에 진행한다.
+
+## 2026-12-21 — RF-027 FMU Runtime Emulator 1~4단계
+
+- [RF-027](RF/RF-027-fmu-runtime-emulator.md)에 모델 구성, FMU별 호환 범위, 대표 동작 Benchmark와 운전용 재생성, 5단계 구현 계획을 기록했다.
+- 기존 Linux FMU 5종을 2 ms 공통 Step으로 실행하고 모의 DTC와 UDP로 연동했다. [검증 기록](Validation/RF-027/2026-12-21-emulator.md)에 설정·단위·시계·재생성·장애 시험 결과와 재현 절차를 남겼다.
+- 운영 컨테이너와 EtherCAT 버스를 변경하지 않았다. 5단계 Docker 통합 검증은 후속 작업이다.

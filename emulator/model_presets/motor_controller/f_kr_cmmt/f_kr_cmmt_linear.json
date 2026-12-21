@@ -1,0 +1,10 @@
+{
+  "schema_version": 2,
+  "id": "f_kr_cmmt_linear",
+  "model": "f_kr_cmmt",
+  "fmu": "FKrCmmtLinear-linux.fmu",
+  "wrapper": "f_kr_cmmt",
+  "config": {
+    "mode": "linear"
+  }
+}

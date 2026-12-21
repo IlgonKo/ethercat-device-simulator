@@ -4,9 +4,9 @@
 
 M3부터 제품명은 **Device Twin Coupler(DTC)**다. Soft ESC v1.0의 기존 RF 번호와 릴리즈 이력은 보존한다.
 
-[RF-026](RF-026-external-model-communication.md)~[RF-034](RF-034-omniverse-runtime-integration.md) 9건 중 RF-026 통신 검증은 **완료**, RF-027~034는 예정 상태다. [M3 구현 계획](../project-plan.md)에서 선행 작업과 검증 순서를 확인한다. 설계 기준은 [ADR-012](../Design/ADR-012-external-model-interface.md)와 [ADR-013](../Design/ADR-013-drive-model-interface.md)이다.
+[RF-026](RF-026-external-model-communication.md)~[RF-034](RF-034-omniverse-runtime-integration.md) 9건 중 RF-026 통신 검증은 **완료**, RF-027은 **진행 중**이며 RF-028~034는 예정 상태다. [M3 구현 계획](../project-plan.md)에서 선행 작업과 검증 순서를 확인한다. 설계 기준은 [ADR-012](../Design/ADR-012-external-model-interface.md)와 [ADR-013](../Design/ADR-013-drive-model-interface.md)이다.
 
-총 35건 중 제품 범위는 **31건(완료 17 / 진행 중 0 / 보류 6 / 예정 8)**이며 외부 구상 이력은 4건이다. M3는 별도 개발 브랜치에서 계획하며 v1.0 유지보수 방침과 기존 보류 항목은 유지한다.
+총 35건 중 제품 범위는 **31건(완료 17 / 진행 중 1 / 보류 6 / 예정 7)**이며 외부 구상 이력은 4건이다. M3는 별도 개발 브랜치에서 계획하며 v1.0 유지보수 방침과 기존 보류 항목은 유지한다.
 
 ## v1.0 유지보수 방침 — 2026-11-26
 
@@ -55,7 +55,7 @@ M3부터 제품명은 **Device Twin Coupler(DTC)**다. Soft ESC v1.0의 기존 R
 | [RF-024](RF-024-axis-velocity-resolution.md) | 직선 가상축 속도 지령·피드백 0.01 mm/s 분해능 지원 | **보류** |
 | [RF-025](RF-025-remove-dedicated-nic-requirement.md) | Soft ESC구현에 전용 NIC필요 제약 조건 제거 | **보류** |
 | [RF-026](RF-026-external-model-communication.md) | M3 · 외부 동작 모델 UDP 통신 | **완료** |
-| [RF-027](RF-027-fmu-runtime-emulator.md) | M3 · FMU Runtime Emulator | **예정** |
+| [RF-027](RF-027-fmu-runtime-emulator.md) | M3 · FMU Runtime Emulator | **진행 중** |
 | [RF-028](RF-028-device-profile-runtime.md) | M3 · Device Profile Runtime | **예정** |
 | [RF-029](RF-029-cia402-drive-common-adapter.md) | M3 · CiA 402 Drive 공통 어댑터 | **예정** |
 | [RF-030](RF-030-remote-io-common-adapter.md) | M3 · Modular Remote I/O 공통 어댑터 | **예정** |

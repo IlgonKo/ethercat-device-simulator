@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "instances": [
+    {"name": "virtual-axis-0", "preset": "f_kr_cmmt_linear"},
+    {"name": "virtual-axis-1", "preset": "f_kr_cmmt_linear"},
+    {"name": "virtual-axis-2", "preset": "f_kr_cmmt_linear"},
+    {
+      "name": "loader1",
+      "preset": "cylinder_100mm",
+      "instance_config": {"supply_gauge_pressure": 600000, "opposing_force": 0, "initial_position": 0}
+    },
+    {
+      "name": "loader2",
+      "preset": "cylinder_100mm",
+      "instance_config": {"supply_gauge_pressure": 600000, "opposing_force": 0, "initial_position": 0}
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "schema_version": 2,
+  "id": "copley_drive_sim_rotary",
+  "model": "copley_drive_sim",
+  "fmu": "CopleyDriveSim-linux.fmu",
+  "wrapper": "copley_drive_sim",
+  "config": {
+    "mode": "rotary"
+  }
+}

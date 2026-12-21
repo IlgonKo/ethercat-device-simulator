@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "instances": [
+    {"name": "x", "preset": "f_kr_cmmt_linear"},
+    {"name": "r", "preset": "f_kr_cmmt_rotary"},
+    {"name": "c", "preset": "copley_drive_sim"},
+    {"name": "loader", "preset": "cylinder_100mm", "instance_config": {"supply_gauge_pressure": 600000}},
+    {"name": "delay", "preset": "analog_delay_16ms"}
+  ]
+}
