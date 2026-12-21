@@ -168,6 +168,11 @@ def parse_devices(env, *, external=False):
     return devices
 
 
+def f_kr_fmu_filename(mode):
+    """Local Soft ESC uses the same v2 artifact for configured and direct axes."""
+    return f'FKrCmmt{mode.title()}-v2-linux.fmu'
+
+
 def load_environment(env, base_directory=None):
     if 'DEVICE_SIMULATOR_CONFIG_FILE' in env:
         raise ValueError('DEVICE_SIMULATOR_CONFIG_FILE removed; configure DEVICE_SIMULATOR_BUS in .env')
@@ -186,7 +191,8 @@ def load_environment(env, base_directory=None):
         if device['type']=='cia402-drive' and device['model']['type'] in ('copley_drive_sim', 'f_kr_cmmt'):
             folder = env.get('DEVICE_SIMULATOR_FMU_DIR', './model_artifacts').strip()
             if not folder: raise ValueError('DEVICE_SIMULATOR_FMU_DIR: nonempty path required')
-            filename = 'CopleyDriveSim-linux.fmu' if device['model']['type'] == 'copley_drive_sim' else 'FKrCmmt' + device['model']['mode'].title() + '-linux.fmu'
+            filename = ('CopleyDriveSim-linux.fmu' if device['model']['type'] == 'copley_drive_sim'
+                        else f_kr_fmu_filename(device['model']['mode']))
             device['model']['artifact'] = str(Path(folder) / filename)
     state = required('DEVICE_SIMULATOR_STATE_DIR')
     data = dict(schema_version=1, ethercat=dict(interface=required('KICKCAT_INTERFACE')),

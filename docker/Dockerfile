@@ -25,13 +25,12 @@ RUN cmake -S . -B build/timing -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=/o
 COPY scripts /workspace/scripts
 COPY model_sources /workspace/model_sources
 RUN python3 scripts/models/build-copley-fmu.py --source docker/inputs/CopleyDriveSim-source.fmu --output model_artifacts/CopleyDriveSim-linux.fmu \
- && python3 scripts/models/build-f-kr-cmmt-fmus.py --model-version 1 \
- && python3 scripts/models/build-f-kr-cmmt-fmus.py --model-version 2 --output-dir /tmp/fkr-v2 \
+ && python3 scripts/models/build-f-kr-cmmt-fmus.py --model-version 2 \
  && python3 scripts/models/build-analog-delay-fmu.py \
  && python3 scripts/models/package-io-fmus.py
 ENV PYTHONPATH=/workspace/src:/workspace
 RUN python3 -m unittest discover -s tests/unit -v \
- && FKR_V2_DIR=/tmp/fkr-v2 python3 -m unittest tests.integration.test_f_kr_fmu tests.integration.test_jog_speed -v \
+ && python3 -m unittest tests.integration.test_f_kr_fmu tests.integration.test_jog_speed -v \
  && python3 tests/integration/run_dynamic_mapping.py --axes 4 --motion \
  && python3 tests/integration/run_remote_io.py \
  && python3 tests/integration/run_jog_sdo.py \
@@ -43,6 +42,7 @@ RUN python3 -m unittest discover -s tests/unit -v \
  && python3 tests/integration/run_dynamic_mapping.py --axes 4 --fmu-dir /workspace/model_artifacts --motion
 
 FROM ${BASE_IMAGE} AS runtime
+LABEL dtc.fkr.model.version="2"
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PATH=/opt/fmi/bin:$PATH
 WORKDIR /opt/simulator
 COPY --from=builder /opt/fmi /opt/fmi

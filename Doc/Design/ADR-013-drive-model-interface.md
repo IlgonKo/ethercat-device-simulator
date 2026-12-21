@@ -62,7 +62,7 @@ CSP(8)는 선택 기능이다. Jog 모드 값, Moving과 Referenced의 비트 �
 
 ## Controlword와 Statusword의 공통 비트 정의
 
-[기존 F-KR CMMT 코어](../../model_sources/motor_controller/f_kr_cmmt/drive.hpp)의 비트 해석과 상태 전이를 기준으로 한다. F-KR v2는 Homing의 B13·B12·B10 조합을 적용했다. B7 Reset 상승 에지는 TD-009에서 적용한다. 비트 번호는 0부터 센다. 아래 CW는 `control_word`, SW는 `status_word`이며 모드별 비트는 `mode_display` 기준으로 해석한다. Jog, Moving, Referenced에는 CMMT 호환 규칙을 적용한다.
+[기존 F-KR CMMT 코어](../../model_sources/motor_controller/f_kr_cmmt/drive.hpp)의 비트 해석과 상태 전이를 기준으로 한다. F-KR v2는 Homing의 B13·B12·B10 조합과 B7 Fault Reset 상승 에지를 적용했다. 비트 번호는 0부터 센다. 아래 CW는 `control_word`, SW는 `status_word`이며 모드별 비트는 `mode_display` 기준으로 해석한다. Jog, Moving, Referenced에는 CMMT 호환 규칙을 적용한다.
 
 | 비트 | CW 입력 | SW 출력 |
 | --- | --- | --- |
@@ -109,7 +109,7 @@ SW의 기본 상태는 `status_word & 0x006F`로 판정한다. 예를 들어 `0x
 
 F-KR의 상태 명령 판정 순서는 다음과 같다. 각 마스크는 상태 전이에만 사용하며 모드별 명령은 원래 CW에서 해석한다.
 
-1. 목표 규칙은 Fault 상태에서 CW B7의 새 상승 에지마다 한 번만 Reset을 시도하고 해당 계산의 다른 상태 전이를 건너뛰는 것이다. High 유지 중 재발한 Fault는 새 상승 에지까지 유지한다. 현행 F-KR 코어는 B7이 1인 계산마다 Reset을 판정하므로 [TD-009](../TD/TD-009-f-kr-fault-reset-rising-edge.md)로 변경을 추적한다. B7이 0이면 Fault는 CW가 0이어도 유지된다. 모델 실행 장애나 통신 장애는 이 Reset의 대상에서 제외한다.
+1. F-KR v2는 Fault 상태에서 이전 Step의 CW B7이 0이고 이번 Step의 B7이 1일 때 한 번만 Reset을 시도한다. B7이 1인 동안 다른 상태 전이는 건너뛴다. 기동 시 첫 High와 Fault 발생 전의 상승은 Reset에 사용하지 않는다. High 유지 중 재발한 Fault는 새 상승 에지까지 유지한다. [TD-009 검증 기록](../Validation/RF-029/2026-12-21-td-009-fault-reset.md)에 v1과의 차이를 정리했다. B7이 0이면 Fault는 CW가 0이어도 유지된다. 모델 실행 장애나 통신 장애는 이 Reset의 대상에서 제외한다.
 2. `(CW & 0x0087) == 0`을 Disable Voltage로 처리한다. Quick Stop Active에서는 이후 Switch On과 Shutdown만 상태 명령으로 받는다.
 3. Operation Enabled에서 `(CW & 0x0086) == 0x0002`이면 Quick Stop에 진입한다. 정지 상태에서 요청하면 같은 Step에서 감속이 완료되어 중간 상태가 관측되지 않을 수 있다.
 4. Shutdown은 `(CW & 0x0087) == 0x0006`, Switch On 또는 Disable Operation은 `(CW & 0x008F) == 0x0007`, Enable Operation은 `(CW & 0x008F) == 0x000F`로 판정한다. 표에 없는 일반 상태 명령은 현재 상태를 유지한다.

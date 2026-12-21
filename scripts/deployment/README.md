@@ -1,6 +1,6 @@
 # Docker 다단계 빌드와 오프라인 배포
 
-대상: Linux x86_64. **호스트에 GCC/G++, CMake, Conan, Python 개발 venv가 필요 없다.** Docker Builder 단계에서 C++ 의존성·KickCAT·Simulator·Copley FMU를 모두 빌드한다. 실행 이미지에는 컴파일러/SDK/소스 빌드 디렉터리를 복사하지 않는다.
+대상: Linux x86_64. **호스트에 GCC/G++, CMake, Conan, Python 개발 venv가 필요 없다.** Docker Builder 단계에서 C++ 의존성·KickCAT·Simulator와 F-KR CMMT v2, Copley, 아날로그 지연 FMU를 빌드한다. 실행 이미지에는 컴파일러/SDK/소스 빌드 디렉터리를 복사하지 않는다.
 
 호스트에는 Docker Engine/Compose가 필요하다. 현재 저장소 운영·배포 도구를 사용하려면 기존처럼 Python 3와 Git도 필요하다. OS/Docker 설치 패키지는 배포 묶음에 포함하지 않는다.
 
@@ -8,11 +8,11 @@
 
 1. Digest로 고정한 full Python 3.12 Builder 이미지의 GCC/G++/make 사용.
 2. 고정 wheel로 FMI 및 CMake 설치. argparse 3.2, nlohmann/json 3.12.0, tinyxml2 11.0.0 소스 archive를 해시 검증 후 컨테이너에서 빌드.
-3. KickCAT 및 Simulator를 CMake로 빌드하고 CTest/Python/FMU 검증 실행.
-4. Copley 소스 FMU를 Linux FMU로 컴파일.
+3. KickCAT과 Simulator를 CMake로 빌드하고 CTest를 실행한다.
+4. F-KR CMMT v2 직선·회전축, Copley 및 아날로그 지연 FMU를 빌드한다. 실린더 FMU는 해시를 확인한 배포본을 포함한다. 실행 이미지에 넣을 FMU로 Python·통합 시험을 수행한다.
 5. slim 실행 이미지에 Simulator 실행 파일, Python 모델·FMI venv, FMU만 복사.
 
-Docker 빌드에는 호스트 `build/timing/cmmt_simulator`, Conan cache, 사전 컴파일 FMU를 사용하지 않는다. `.dockerignore`에서 호스트 build/state/.env를 제외한다. 기존 native 개발 스크립트는 직접 native 디버깅용으로만 유지한다.
+Docker 빌드에는 호스트 `build/timing/cmmt_simulator`, Conan cache, 사전 컴파일된 F-KR FMU를 사용하지 않는다. `.dockerignore`에서 호스트 build/state/.env를 제외한다. 기존 native 개발 스크립트는 직접 native 디버깅용으로만 유지한다.
 
 ## 새 소스로 이미지 만들기
 
@@ -37,7 +37,7 @@ docker build --network none --pull=false \
   -f docker/Dockerfile -t ethercat-device-simulator:test .
 ```
 
-기존 `start.sh --build`도 전체 소스 빌드 후 컨테이너를 전환한다. 운영 컨테이너에 적용하지 않고 확인하려면 위처럼 별도 이미지 태그로 먼저 검증한다.
+현재 브랜치의 `bash scripts/docker/build.sh`와 `bash scripts/docker/start.sh --build`는 같은 Dockerfile에서 `FKrCmmtLinear-v2-linux.fmu`와 `FKrCmmtRotary-v2-linux.fmu`를 생성한다. `--build`로 시작하면 빌드 성공 후 컨테이너를 교체한다. `DEVICE_SIMULATOR_FMU_DIR`로 외부 디렉터리를 지정했다면 구성에 해당하는 v2 파일을 그 경로에도 준비한다. 운영 컨테이너에 적용하지 않고 확인하려면 위처럼 별도 이미지 태그로 먼저 검증한다.
 
 ## 내장 FMU와 외부 FMU
 

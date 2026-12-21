@@ -10,7 +10,9 @@ The [M3 FMU Runtime Emulator](emulator/README.md) runs the external model endpoi
 
 ## Soft ESC v1.0 — current release
 
-The setup instructions below apply to the released version, which runs models locally. Existing image names, scripts and environment variables are unchanged.
+The setup below uses the local Soft ESC runtime. On this branch its Docker build
+packages F-KR CMMT v2. The original release and the `f-kr-cmmt-v1` tag retain the
+earlier model. The image name, scripts and environment variables are unchanged.
 
 **Connect behaviour models to a real EtherCAT bus as virtual drives and remote I/O.**
 
@@ -78,7 +80,9 @@ See the [v1.0 release notes](Doc/Releases/v1.0.0.md) and
 
 1. Prepare a Linux host, Docker Engine/Compose, Python 3, Git and a dedicated
    EtherCAT NIC. Use a separate engineering network for SSH and management.
-2. Clone the release with its KickCAT submodule:
+2. Clone the desired version with its KickCAT submodule. The example below
+   selects the v1.0.0 release. For the local F-KR v2 build, use
+   `--branch feature/m3-external-model-runtime` in place of `--branch v1.0.0`.
 
    ```bash
    git clone --branch v1.0.0 --recurse-submodules https://github.com/IlgonKo/ethercat-device-simulator.git
@@ -89,8 +93,8 @@ See the [v1.0 release notes](Doc/Releases/v1.0.0.md) and
 
 3. Set the NIC and device layout in `.env`. The supplied example defines four
    F-KR axes; the commented I/O example shows CPX modules and model bindings.
-4. Load the prepared release image/offline bundle, or build from the release
-   source using the [deployment guide](scripts/deployment/README.md).
+4. For F-KR v2, build from this branch using the [deployment guide](scripts/deployment/README.md).
+   For v1.0, load the release image or build the release source.
    Source builds require the pinned wheels, dependency sources, base/builder
    images and cylinder FMU input described there. A source clone alone does not
    include those binary inputs.
@@ -174,10 +178,21 @@ After preparing the pinned build inputs, build without starting a container:
 bash scripts/docker/build.sh
 ```
 
-`start.sh --build` builds and then recreates the container. Ordinary startup does
-not rebuild. Before replacing a running simulator, stop motion and disconnect the
-master bus, then back up `.env` and the configured state directory. Reconnect and
-initialize the master after startup. See the [backup and recovery procedure](scripts/deployment/README.md).
+Both `build.sh` and `start.sh --build` compile and test the F-KR CMMT v2 FMUs
+that ship in the local Soft ESC image. Keep `f_kr_cmmt` as the axis model name.
+An external FMU directory must provide `FKrCmmtLinear-v2-linux.fmu` or
+`FKrCmmtRotary-v2-linux.fmu` for each configured axis type. There is no v1 fallback.
+
+Ordinary startup reuses the existing image. Before replacing a running simulator,
+stop motion, disconnect the master bus and back up `.env` and the state directory.
+To build and recreate the container in one command, run
+
+```bash
+bash scripts/docker/start.sh --build
+```
+
+Reconnect and initialize the master after startup. See the
+[backup and recovery procedure](scripts/deployment/README.md).
 
 `validate.sh` checks configuration, models and stored data without opening the
 EtherCAT NIC; stop the service using that store first. Container health indicates

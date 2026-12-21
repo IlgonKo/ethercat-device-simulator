@@ -1672,3 +1672,15 @@ Halt bit8 거부 예외 제거, FMU 전달 시에만 bit8 마스킹. OD 원본 �
 - [RF-029](RF/RF-029-cia402-drive-common-adapter.md)의 5단계 구현 계획을 확정했다. 운영 v1 소스를 `f-kr-cmmt-v1` 로컬 태그로 보존하고 직선·회전 FMU 및 빌드 기록의 일치를 확인했다.
 - [TD-010](TD/TD-010-f-kr-homing-statusword.md)을 완료했다. v2 입력명 세 개와 Homing 상태를 변경했다. [시험 기록](Validation/RF-029/2026-12-21-td-010-homing.md)에 최초·재Homing, PP Ack, 중단, 오류 모의 조건 및 Docker 회귀 결과를 남겼다. 빌더에서 누락된 IPC 주기 시험 실행 파일도 빌드 대상에 추가했다.
 - RF-029는 2단계 진행 중이다. 다음은 [TD-009](TD/TD-009-f-kr-fault-reset-rising-edge.md)의 B7 상승 에지 처리다. 운영 컨테이너와 기존 Emulator 프리셋은 유지했다.
+
+## 2026-12-21 — TD-009 — F-KR CMMT v2 Fault Reset 수정
+
+- [TD-009](TD/TD-009-f-kr-fault-reset-rising-edge.md)를 완료했다. 축마다 이전 Controlword와 관측 여부를 저장하고, Fault 상태에서 B7 상승 에지에 한 번만 Reset을 허용한다. 기동 High 및 High 유지 중 재발한 Fault는 해제되지 않는다.
+- [검증 기록](Validation/RF-029/2026-12-21-td-009-fault-reset.md)에 직선·회전축의 Fault 주입, 재시도, 재활성화 후 이전 명령 취소와 두 v2 FMU의 회귀 결과를 기록했다. v1 FMU와 운영 컨테이너는 유지했다.
+- [RF-029](RF/RF-029-cia402-drive-common-adapter.md) 1~2단계 완료. 다음 단계에서 Emulator Wrapper와 DTC 공통 어댑터를 연결한다. 실제 시간 기준 B7 ON·OFF 유지와 물리 통신은 해당 단계 이후에 확인한다.
+
+## 2026-12-21 — Soft ESC 로컬 Docker 빌드의 F-KR CMMT v2 적용
+
+- 운영 이미지에 적용한 [TD-010](TD/TD-010-f-kr-homing-statusword.md)과 [TD-009](TD/TD-009-f-kr-fault-reset-rising-edge.md)를 재빌드 후에도 유지하도록 `build.sh`와 `start.sh --build`의 공통 Dockerfile을 변경했다. 빌드 시험과 최종 이미지가 같은 직선·회전 v2 FMU를 사용한다. 로컬 어댑터에 v2 입력명과 Homing 완료 조건을 적용했다. 기존 `f_kr_cmmt` 설정과 외부 M3 Emulator 프리셋은 유지했다.
+- Edge-ubuntu에서 별도의 Compose 프로젝트, 격리 네트워크, 운영 설정·저장 데이터 사본으로 두 빌드 경로를 검증했다. 직선 3축과 CPX 1대가 정상 기동했고 직선·회전 FMU의 SHA-256이 각각 운영 v2와 일치했다. 직선 3축과 별도 회전축의 Homing, PP, 재Homing도 통과했다.
+- 시험용 컨테이너와 네트워크는 정리했다. 운영 컨테이너를 재시작하거나 실제 EtherCAT 버스에 명령을 보내지 않았다.

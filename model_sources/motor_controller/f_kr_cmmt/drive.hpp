@@ -6,7 +6,7 @@
 #include <stdexcept>
 
 namespace fkr {
-// Only the legacy Docker build opts into the pre-M3 status contract.
+// Only the legacy Docker build opts into pre-M3 Homing and reset behavior.
 #ifdef FKR_LEGACY_V1
 inline constexpr bool legacy_v1=true;
 #else
@@ -126,7 +126,9 @@ public:
         if(moving()) out.status_word|=0x100;
         if(warning) out.status_word|=0x880;
         if(referenced) out.status_word|=0x8000;
+        // Record every sampled word, including High outside Fault and after reset.
         previous=cw;
+        previous_valid=true;
     }
 private:
     struct Profile { double target,velocity,accel,decel; } pp{};
@@ -135,6 +137,7 @@ private:
     double last_csp=0,pp_target=0;
     int window_count=0;
     uint16_t previous=0,cw=0;
+    bool previous_valid=false;
     bool halt=false,has_pp=false,pp_active=false,ack=false,armed=false;
     bool velocity_active=false,rearm=false,has_limits=false,home_active=false,referenced=false;
     bool reached=false,warning=false,jog_active=false,home_error=false;
@@ -148,7 +151,12 @@ private:
         return in.target_velocity==0 && !(cw&0x30);
     }
     void transition() {
-        if(cw&0x80) {if(state==Fault)state=Disabled;return;}
+        if(cw&0x80) {
+            // The first sample cannot be an edge. A held B7 never clears a new Fault.
+            const bool rising=previous_valid && !(previous&0x80);
+            if(state==Fault && (legacy_v1 || rising)) state=Disabled;
+            return;
+        }
         // Disable Voltage and other non-reset commands cannot clear a Fault.
         if(state==Fault)return;
         if((cw&0x87)==0) {state=Disabled;return;}

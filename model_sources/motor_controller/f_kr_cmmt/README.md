@@ -8,14 +8,16 @@ Use Linux x86-64 with the locked FMPy environment and g++ at the repository root
 
 ```bash
 python scripts/models/build-f-kr-cmmt-fmus.py --model-version 2
-PYTHONPATH=src:. python -m unittest tests.integration.test_f_kr_fmu.FKrV2HomingTests -v
+PYTHONPATH=src:. python -m unittest tests.integration.test_f_kr_fmu.FKrV2HomingTests tests.integration.test_f_kr_fmu.FKrV2ResetTests -v
 ```
 
-The M3 build defaults to v2. It runs core tests, validates FMI metadata and writes
-deterministic archives and SHA-256 provenance in `model_artifacts/`. For the
-original deployed v1 sources use Git tag `f-kr-cmmt-v1`. The legacy Docker builder
-requests `--model-version 1` for its runtime and tests v2 in a separate temporary
-directory. A v1 compatibility build requires unused output filenames.
+The build defaults to v2. It runs core tests, validates FMI metadata and writes
+deterministic archives and SHA-256 provenance in `model_artifacts/`. Both
+`scripts/docker/build.sh` and `scripts/docker/start.sh --build` use the same
+Dockerfile. Its tests and local Soft ESC runtime use the same v2 artifacts.
+The external M3 Emulator chooses its FMUs through separate presets.
+For the original deployed v1 sources use Git tag `f-kr-cmmt-v1`. An explicit
+`--model-version 1` compatibility build requires unused output filenames.
 
 - `FKrCmmtLinear-v2-linux.fmu` uses m, m/s and m/s².
 - `FKrCmmtRotary-v2-linux.fmu` uses rad, rad/s and rad/s² with accumulated position.
@@ -34,10 +36,12 @@ directory. A v1 compatibility build requires unused output filenames.
   Mode requests are applied at standstill; accepted PP settings are latched.
 - Disable cancels motion, preserves position/completed reference, requires new
   Enable and a fresh motion command. Controlword reset does not recreate FMU.
-- A drive Fault remains latched for every Controlword without bit 7 (Fault Reset),
-  including Controlword 0. Reset returns to Switch On Disabled; Shutdown,
-  Switch On and an explicit Enable are still required. This does not change the
-  runtime guard's reset-edge checks or make FMI execution failure resettable.
+- A v2 drive in Fault accepts one reset per observed Controlword bit 7 rising
+  edge. Each instance must sample Low first. An initial High, a held High and
+  an edge outside Fault cannot reset a later Fault. Reset returns to Switch On
+  Disabled. Release bit 7, then issue Shutdown, Switch On and explicit Enable.
+  V1 retains its level-sensitive reset. Neither version clears an FMI failure
+  through the Controlword.
 - Unexpected FMI execution failure requires a fresh instance. Soft ESC currently
   performs this through manual container restart.
 
@@ -49,8 +53,10 @@ physics, torque/load simulation and realtime guarantees are outside this model.
 
 Compare with frozen Python using
 `PYTHONPATH=src:. python -m unittest tests.integration.test_f_kr_fmu -v`.
-Discrete status/mode must match each tick; numeric feedback and target readback
-must remain within one raw OD LSB, both before and after encoding.
+The comparison adjusts the frozen reference for the TD-010 Homing definitions
+of B10 and B12 in mode 6. Status and mode must match at every tick. Numeric
+feedback and target readback must stay within one raw OD LSB before and after
+encoding.
 
 ## TD-006 Jog velocity settings
 

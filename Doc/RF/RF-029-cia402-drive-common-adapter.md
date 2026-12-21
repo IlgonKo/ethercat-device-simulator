@@ -1,7 +1,7 @@
 # RF-029 — CiA 402 Drive 공통 어댑터 (CiA 402 Drive Common Adapter)
 
 - 현재 상태: **진행 중**
-- 상태 상세: M3 Phase 2 · 1단계 완료 · 2단계 TD-010 검증 완료, TD-009 미착수
+- 상태 상세: M3 Phase 2 · 1~2단계 완료 · 3단계 Emulator Wrapper 및 DTC 공통 어댑터 연동 예정
 - 등록일: 2026-12-21
 - 선행 작업: [RF-027](RF-027-fmu-runtime-emulator.md), [RF-028](RF-028-device-profile-runtime.md)
 - 관련 문서: [ADR-012](../Design/ADR-012-external-model-interface.md) · [ADR-013](../Design/ADR-013-drive-model-interface.md) · [M3 구현 계획](../project-plan.md) · [RF 목록](README.md)
@@ -36,11 +36,12 @@ F-KR 모델의 입출력 계약과 동작이 바뀌므로 기존 모델을 v1, M
 
 | 용도 | 직선축 | 회전축 |
 | --- | --- | --- |
-| Soft ESC v1.0 운영 | `FKrCmmtLinear-linux.fmu` | `FKrCmmtRotary-linux.fmu` |
-| M3 Emulator 및 향후 Omniverse | `FKrCmmtLinear-v2-linux.fmu` | `FKrCmmtRotary-v2-linux.fmu` |
+| 기존 v1 운영 이미지 및 복구용 | `FKrCmmtLinear-linux.fmu` | `FKrCmmtRotary-linux.fmu` |
+| 이 브랜치의 로컬 Soft ESC, 3단계 이후 M3 Emulator 및 향후 Omniverse | `FKrCmmtLinear-v2-linux.fmu` | `FKrCmmtRotary-v2-linux.fmu` |
 
+- 로컬 Soft ESC의 `bash scripts/docker/build.sh`와 `bash scripts/docker/start.sh --build`는 [동일한 Dockerfile](../../docker/Dockerfile)에서 v2 두 모델을 빌드하고 시험한 파일을 그대로 패키징한다. `.env`의 모델 ID는 `f_kr_cmmt`를 유지한다. 외부 FMU 경로를 지정할 때도 해당 v2 파일이 필요하다. 별도 M3 Emulator의 프리셋·Wrapper 전환은 3단계에서 진행한다.
 - [빌드 스크립트](../../scripts/models/build-f-kr-cmmt-fmus.py)는 두 버전의 출력물을 같은 `model_artifacts/`에 구분해 보관할 수 있도록 한다. v2를 빌드할 때 v1의 파일명·바이너리·빌드 이력을 보존한다.
-- [소스 폴더](../../model_sources/motor_controller/f_kr_cmmt/)는 복제하지 않는다. `main`에서 v1을 유지보수하고 `feature/m3-external-model-runtime`에서 v2를 개발한다. 운영본 재현을 위해 v1 유지보수 기준 커밋(`4ffccfe`)을 로컬 Git 태그 `f-kr-cmmt-v1`으로 보존했다. 기존 `v1.0.0` 태그에는 이후 적용한 Fault 유지 및 Jog 속도 수정이 빠져 있다.
+- [소스 폴더](../../model_sources/motor_controller/f_kr_cmmt/)는 복제하지 않는다. `main`에서 v1을 유지보수하고 `feature/m3-external-model-runtime`에서 v2를 개발한다. 운영본 재현을 위해 v1 유지보수 기준 커밋(`4ffccfe`)을 Git 태그 `f-kr-cmmt-v1`으로 보존했다. 기존 `v1.0.0` 태그에는 이후 적용한 Fault 유지 및 Jog 속도 수정이 빠져 있다.
 - [직선축 프리셋](../../emulator/model_presets/motor_controller/f_kr_cmmt/f_kr_cmmt_linear.json)과 [회전축 프리셋](../../emulator/model_presets/motor_controller/f_kr_cmmt/f_kr_cmmt_rotary.json)의 `fmu`를 해당 v2 파일명으로 변경한다. 프리셋 ID, 축 인스턴스 이름, DTC의 `.env`와 UDP 형식은 유지한다.
 - [Emulator 설정 검증](../../src/fmu_runtime_emulator/configuration/__init__.py)과 [F-KR Wrapper](../../src/fmu_runtime_emulator/wrappers/f_kr_cmmt/)는 축 종류와 v2 입출력 계약을 확인한다. v2가 없거나 호환되지 않으면 해당 축과 원인을 표시하고 v1로 자동 대체하지 않는다.
 
@@ -89,4 +90,5 @@ B15는 완료 판정에 포함하지 않는다. Copley의 고정 B15도 Homing �
 
 - [변경 전 F-KR FMU 확인 결과](../Validation/RF-029/2026-12-21-homing-baseline.md)에서 직선·회전축 모두 완료 시 B12 누락을 확인했다.
 - [TD-010 검증 결과](../Validation/RF-029/2026-12-21-td-010-homing.md)에서 두 v2 FMU의 최초·재Homing과 PP 복귀를 확인했다. 시험 도구가 직접 모드를 변경했다. TD-061 서버의 완료 판정과 복원은 4~5단계에서 확인한다.
-- 현재 v2는 입력명 3개와 Homing 수정을 포함한다. TD-009를 반영한 뒤 재빌드하고 3단계에서 Emulator 프리셋과 Wrapper를 함께 변경한다.
+- [TD-009 검증 결과](../Validation/RF-029/2026-12-21-td-009-fault-reset.md)에서 직선·회전축의 B7 상승 에지 처리와 Fault 재발 시 유지, 재활성화 후 이전 명령 취소를 확인했다. 두 v2 FMU에 입력명 3개, Homing 및 Fault Reset 수정을 모두 적용했다.
+- 3단계에서 Emulator 프리셋과 Wrapper를 함께 변경한다. DTC 어댑터의 실제 시간 기준 100 ms ON·OFF 유지와 전송 경로의 누락·재시도는 통합 검증 범위다.

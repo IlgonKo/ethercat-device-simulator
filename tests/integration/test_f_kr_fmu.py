@@ -1,6 +1,7 @@
 """Actual native FMUs vs frozen RF-015 Python, identical public OD commands.
 
-Status/mode/target side effects must match each tick; feedback <= one raw LSB.
+Status/mode/target effects must match each tick with TD-010 Homing status
+translated from the frozen model. Feedback tolerance is one raw LSB.
 No reference-model internals are injected into the FMU.
 """
 import math
@@ -43,8 +44,16 @@ class FKrFmuTests(unittest.TestCase):
             self.tick_number += 1
             a,b=self.axes
             metrics=self.stats[self.variant];metrics['compared_ticks']+=1
-            for i in (0x6041,0x6061):
-                self.assertEqual(a.od.read(i),b.od.read(i),(self.tick_number,hex(i),a.od.read(i),b.od.read(i)))
+            self.assertEqual(a.od.read(0x6061), b.od.read(0x6061), self.tick_number)
+            expected = a.od.read(0x6041)
+            if a.od.read(0x6061) == 6:
+                # RF-015 set B10 only on success. In v2 it also marks idle
+                # and interrupted Homing. B12 reports attainment until release.
+                if (expected & 0x400) and (a.od.read(0x6040) & 0x110) == 0x10:
+                    expected |= 0x1000
+                if not expected & 0x100:
+                    expected |= 0x400
+            self.assertEqual(expected, b.od.read(0x6041), self.tick_number)
             for i in (0x6064,0x606C,0x607A):
                 error=abs(a.od.read(i)-b.od.read(i))
                 metrics['max_raw_error']=max(metrics['max_raw_error'],error)
@@ -163,6 +172,36 @@ class FKrFmuTests(unittest.TestCase):
         self.write(0x607A,4321);self.tick(0x1f)
         self.assertEqual(self.axes[1].od.read(0x607A),4321)
 
+    def test_local_adapter_uses_v2_completion_for_target_reset(self):
+        for mode in ('linear', 'rotary'):
+            with self.subTest(mode=mode):
+                axis = FKrCmmtAdapter(CiA402DriveProfile(CmmtAsDescription(mode)))
+                self.addCleanup(axis.close)
+                od = axis.od
+                self.assertEqual(axis.runner.variables['quick_stop_mode'].type, 'Int16')
+                od.write(0x6060, 6)
+                for cw in (6, 7, 15, 31):
+                    od.write(0x6040, cw)
+                    axis.step(.1)
+                self.assertEqual(od.read(0x6041), 0x9427)
+                # B15 stays set when Start is released. Do not erase a new target.
+                od.write(0x607A, 1234)
+                od.write(0x6040, 15)
+                axis.step(.002)
+                self.assertEqual(od.read(0x6041), 0x8427)
+                self.assertEqual(od.read(0x607A), 1234)
+                # A cancelled re-home must not erase the target either.
+                od.write(0x6040, 31)
+                axis.step(.002)
+                od.write(0x6040, 15)
+                axis.step(.002)
+                self.assertEqual(od.read(0x6041), 0x0427)
+                self.assertEqual(od.read(0x607A), 1234)
+                od.write(0x6040, 31)
+                axis.step(.1)
+                self.assertEqual(od.read(0x607A), 0)
+                self.assertEqual(int.from_bytes(axis.read_sdo(0x6041, 0, 2), 'little'), 0x9427)
+
     def test_bad_step_and_native_error_latch(self):
         _,a=self.pair('linear')
         with self.assertRaises(Exception):a.step(.101)
@@ -187,7 +226,7 @@ class FKrFmuTests(unittest.TestCase):
 
     def test_standalone_invalid_physical_input_is_fmi_error(self):
         from functional_model.runtime.fmi.runner import Fmi3Runner
-        artifact=Path(__file__).resolve().parents[2]/'model_artifacts/FKrCmmtLinear-linux.fmu'
+        artifact=Path(__file__).resolve().parents[2]/'model_artifacts/FKrCmmtLinear-v2-linux.fmu'
         with Fmi3Runner(artifact,{}) as f:
             f.set('profile_acceleration',-1)
             with self.assertRaises(Exception):f.step(.008)
@@ -199,7 +238,7 @@ class FKrFmuTests(unittest.TestCase):
         from functional_model.runtime.fmi.runner import Fmi3Runner
         root=Path(__file__).resolve().parents[2]/'model_artifacts'
         for variant in ('Linear','Rotary'):
-            with Fmi3Runner(root/f'FKrCmmt{variant}-linux.fmu', {}) as f:
+            with Fmi3Runner(root/f'FKrCmmt{variant}-v2-linux.fmu', {}) as f:
                 self.assertEqual(f.get('status_word'),0x40)
                 f.set('mode_request',3)
                 for cw in (6,7,15):f.set('control_word',cw);f.step(.008)
@@ -212,15 +251,16 @@ class FKrFmuTests(unittest.TestCase):
 
     def test_wrong_variant_rejected(self):
         from pathlib import Path
-        artifact=Path(__file__).resolve().parents[2]/'model_artifacts/FKrCmmtRotary-linux.fmu'
+        artifact=Path(__file__).resolve().parents[2]/'model_artifacts/FKrCmmtRotary-v2-linux.fmu'
         with self.assertRaisesRegex(ValueError,'dimension'):
             FKrCmmtAdapter(CiA402DriveProfile(CmmtAsDescription('linear')),artifact=artifact)
 
     def test_missing_artifact_is_not_python_fallback(self):
         with self.assertRaises(Exception):FKrCmmtAdapter(CiA402DriveProfile(CmmtAsDescription('linear')),artifact='/missing/fkr.fmu')
 
-class FKrV2HomingTests(unittest.TestCase):
-    """TD-010 runs both v2 FMUs directly, without EtherCAT or the v1 adapter."""
+
+class FKrV2TestCase(unittest.TestCase):
+    """Run both v2 FMUs directly, without EtherCAT or the v1 adapter."""
 
     def drive(self, variant):
         from functional_model.runtime.fmi.runner import Fmi3Runner
@@ -244,6 +284,8 @@ class FKrV2HomingTests(unittest.TestCase):
             self.tick(drive, command)
         self.assertEqual(self.tick(drive, 15), 0x0427)
 
+
+class FKrV2HomingTests(FKrV2TestCase):
     def test_cancel_complete_and_rearm(self):
         for variant in ('Linear', 'Rotary'):
             with self.subTest(variant=variant), self.drive(variant) as drive:
@@ -300,6 +342,65 @@ class FKrV2HomingTests(unittest.TestCase):
                     self.assertEqual(self.tick(drive, 31, 60), 0x0427)
                     self.assertEqual(self.tick(drive, 15), 0x0427)
                     self.assertEqual(self.tick(drive, 31, 50), 0x9427)
+
+
+class FKrV2ResetTests(FKrV2TestCase):
+    """Public FMI checks. Fault injection is confined to the matching native core."""
+
+    def test_held_reset_cannot_bypass_enable_or_replay_motion(self):
+        for variant in ('Linear', 'Rotary'):
+            with self.subTest(variant=variant), self.drive(variant) as drive:
+                self.assertEqual(sum(v.causality == 'input' for v in drive.variables.values()), 17)
+                self.assertEqual(sum(v.causality == 'output' for v in drive.variables.values()), 4)
+                for cw in (0x86, 0x87, 0x8f, 0x0f):
+                    self.assertEqual(self.tick(drive, cw, 60) & 0x6f, 0x40)
+                self.enable(drive)
+                self.assertEqual(self.tick(drive, 31, 50), 0x9427)
+                self.tick(drive, 15)
+                drive.set('mode_request', 1)
+                self.tick(drive, 15)
+                drive.set('target_position', .05)
+                self.assertTrue(self.tick(drive, 31, 10) & 0x0100)
+                self.assertEqual(self.tick(drive, 0) & 0x6f, 0x40)
+                stopped = drive.get('actual_position')
+                self.assertGreater(stopped, 0)
+                for cw, state in ((0x80, 0x40), (0x8f, 0x40), (15, 0x40),
+                                  (6, 0x21), (7, 0x23), (15, 0x27)):
+                    self.assertEqual(self.tick(drive, cw, 60) & 0x6f, state)
+                    self.assertEqual(drive.get('actual_position'), stopped)
+                    self.assertEqual(drive.get('actual_velocity'), 0)
+                self.assertTrue(self.tick(drive, 31, 10) & 0x1000)
+                self.assertGreater(drive.get('actual_position'), stopped)
+
+    def test_b7_outside_fault_does_not_break_pv_or_jog(self):
+        for variant in ('Linear', 'Rotary'):
+            for mode in (3, -3):
+                with self.subTest(variant=variant, mode=mode), self.drive(variant) as drive:
+                    self.enable(drive)
+                    drive.set('mode_request', mode)
+                    self.tick(drive, 15)
+                    self.assertEqual(self.tick(drive, 0x8f, 60) & 0x6f, 0x27)
+                    self.assertEqual(drive.get('mode_display'), mode)
+                    self.assertEqual(drive.get('actual_velocity'), 0)
+                    if mode == 3:
+                        drive.set('target_velocity', .02)
+                    self.tick(drive, 15 if mode == 3 else 0x081f, 30)
+                    self.assertGreater(drive.get('actual_velocity'), 0)
+                    drive.set('target_velocity', 0)
+                    self.tick(drive, 15, 60)
+                    self.assertEqual(drive.get('actual_velocity'), 0)
+
+    def test_reset_does_not_clear_fmi_failure(self):
+        from fmpy.fmi1 import FMICallException
+        for variant in ('Linear', 'Rotary'):
+            with self.subTest(variant=variant), self.drive(variant) as drive:
+                drive.set('profile_acceleration', -1)
+                with self.assertRaises(FMICallException):
+                    drive.step(.002)
+                self.assertTrue(drive.failed)
+                with self.assertRaises(RuntimeError):
+                    drive.set('control_word', 0x80)
+                self.assertTrue(drive.failed)
 
 
 if __name__=='__main__':unittest.main()

@@ -25,7 +25,7 @@ M3부터 이 제품명을 사용한다. DTC는 실제 제어 시스템과 외부
 | 4 | [RF-034](RF/RF-034-omniverse-runtime-integration.md) Omniverse 실환경 연동 검증 | [RF-033](RF/RF-033-m3-ethercat-integration.md) | 실제 ovFMI·기구 모델 연동과 에뮬레이터 결과 대조 |
 
 1. **통신과 시험 환경 구축** — RF-026은 모의 송수신으로 먼저 검증한다. RF-027은 Edge-ubuntu의 별도 컨테이너에서 동작 모델을 실행한다.
-2. **DTC 구조 전환** — RF-027과 RF-028을 완료했다. RF-029에서 [TD-010 직선·회전 FMU의 Homing 수정](TD/TD-010-f-kr-homing-statusword.md)을 완료했다. 공통 어댑터 연동과 RF-030은 남아 있다. Fault Reset 상승 에지 수정은 [TD-009](TD/TD-009-f-kr-fault-reset-rising-edge.md)에서 관리한다.
+2. **DTC 구조 전환** — RF-027과 RF-028을 완료했다. RF-029의 1~2단계에서 [TD-010 Homing](TD/TD-010-f-kr-homing-statusword.md)과 [TD-009 Fault Reset](TD/TD-009-f-kr-fault-reset-rising-edge.md)을 완료했다. 3단계는 Emulator Wrapper와 DTC 공통 어댑터 연동이다. RF-030은 별도로 진행한다.
 3. **시간과 장애 관리** — RF-031은 RF-027·028 이후 어댑터 작업과 병행할 수 있다. 앞선 단일 축 시험에서는 시험 도구가 1배 기준의 누적 목표 Step을 제공한다. RF-032에서 프로파일별 복구와 공통 실행 장애를 함께 검증한다.
 4. **시스템 통합 검증** — RF-033의 에뮬레이터 시험과 RF-034의 실제 Omniverse 결과를 분리한다. 대상 환경을 확보하면 RF-034의 FMI 자료형·Wrapper 호환성 시험은 먼저 진행할 수 있다.
 
@@ -52,7 +52,7 @@ M3부터 이 제품명을 사용한다. DTC는 실제 제어 시스템과 외부
 
 [ADR-013](Design/ADR-013-drive-model-interface.md)에 따라 **PP·PV·Jog·가상 Homing**을 필수로 지원한다. 공통 입력 17개와 출력 4개를 사용한다. Controlword와 Statusword는 각각 UInt16으로 전달하며 동작 모델이 명령 해석, 상태 전이와 피드백 생성을 담당한다.
 
-현행 F-KR CMMT의 입력명 3개를 변경한다. B7 판정 변경은 [TD-009](TD/TD-009-f-kr-fault-reset-rising-edge.md)로 별도 추적한다. M3 구현 시 직선축·회전축 FMU를 재빌드하고 변수명, 자료형, 물리 단위 및 OD 변환을 대조한다. F-KR CMMT의 비트 정의, 상태 전이, 명령 수락과 정지·재개 정책을 공통 규격으로 채택했다. 선택 기능별 지원 여부는 별도 확인이 필요하다.
+F-KR CMMT v2의 입력명 3개를 변경하고 [TD-009](TD/TD-009-f-kr-fault-reset-rising-edge.md)의 B7 상승 에지 판정을 반영해 직선축·회전축 FMU를 재빌드했다. 공통 어댑터 연동 시 변수명, 자료형, 물리 단위 및 OD 변환을 대조한다. F-KR CMMT의 비트 정의, 상태 전이, 명령 수락과 정지·재개 정책을 공통 규격으로 채택했다. 선택 기능별 지원 여부는 별도 확인이 필요하다.
 
 모델별로 **그대로 제공 / Wrapper에서 보완 / 미지원 / 미확인**을 기록한다. 공개 OD 목록과 공통 모델 신호를 1:1로 가정하지 않는다. 예를 들어 저장 명령은 DTC가 처리하고 운동에 영향을 주는 파라미터의 적용은 모델과 확인한다. 다른 팀의 CMMT FMU는 실제 파일과 동작 시험을 받기 전까지 미확인으로 둔다.
 

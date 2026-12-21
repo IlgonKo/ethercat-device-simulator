@@ -42,13 +42,100 @@ static void test_homing(double scale) {
  assert(step(0x80)==0x0440);
 }
 
+// TD-009. Inject a fresh Fault before the Step being tested, without
+// changing the Controlword history of this drive instance.
+static uint16_t command(fkr::Drive& d, uint16_t word) {
+ d.in.control_word=word;
+ d.step(.002);
+ return d.out.status_word & 0x006f;
+}
+
+static uint16_t fault_step(fkr::Drive& d, uint16_t word) {
+ d.state=fkr::Drive::Fault;
+ return command(d,word);
+}
+
+static void test_reset_edge(double scale) {
+ fkr::Drive d(scale), other(scale);
+ d.initialize();
+ assert(fault_step(d,0x80)==8); // No previous sample.
+ assert(command(d,0x8f)==8);   // Other CW bits are irrelevant.
+ assert(command(d,0)==8);
+ assert(command(d,0x8f)==0x40);
+ // Keep B7 high for 120 ms in total, with a new Fault every 2 ms.
+ for(int i=1;i<60;++i) assert(fault_step(d,0x80)==8);
+ assert(command(d,0)==8);
+ assert(command(d,0x80)==0x40);
+
+ // The second drive is Low while d is High. Neither can rearm the other.
+ assert(fault_step(other,0)==8);
+ assert(fault_step(d,0x80)==8);
+ assert(command(other,0x80)==0x40);
+ assert(command(d,0)==8);
+ assert(fault_step(other,0x80)==8);
+ assert(command(d,0x80)==0x40);
+ // Consume an edge outside Fault. A subsequent Fault must stay latched.
+ assert(command(d,0)==0x40);
+ assert(command(d,0x80)==0x40);
+ assert(fault_step(d,0x80)==8);
+
+ fkr::Drive sequence(scale);
+ for(auto pair:{std::pair<int,int>{0,8},{1,0x40},{1,8},{1,8},{0,8},{1,0x40}})
+  assert(fault_step(sequence,pair.first<<7)==pair.second);
+}
+
+static void test_reset_does_not_replay(double scale) {
+ // Interrupt PP, PV, Jog and Homing. Keep the old set-point / start bits
+ // during preparation. Only a new command may initiate motion.
+ for(int mode : {1,3,-3,6}) {
+  fkr::Drive d(scale);
+  d.in.mode_request=6;
+  d.initialize();
+  for(int cw : {6,7,15}) command(d,cw);
+  for(int i=0;i<50;++i) command(d,0x1f);
+  assert(d.out.status_word==0x9427);
+  command(d,15);
+  d.in.mode_request=mode;
+  command(d,15);
+  d.in.target_position=.05;
+  if(mode==3) d.in.target_velocity=.05;
+  const int start=mode==3 ? 0 : 0x10;
+  for(int i=0;i<10;++i) command(d,15|start);
+  assert(d.out.status_word&0x0100);
+  const double stopped=d.out.actual_position;
+  assert(fault_step(d,15|start)==8);
+  assert(command(d,0x8f|start)==0x40);
+  assert(command(d,15|start)==0x40);
+  assert(command(d,6|start)==0x21);
+  assert(command(d,7|start)==0x23);
+  for(int i=0;i<60;++i) {
+   assert(command(d,15|start)==0x27);
+   assert(d.out.actual_position==stopped && d.out.actual_velocity==0);
+   assert(!(d.out.status_word & 0x1100));
+  }
+  d.in.target_velocity=0;
+  command(d,15);
+  if(mode==3) d.in.target_velocity=.05;
+  command(d,15|start);
+  assert(d.out.status_word & 0x0100);
+ }
+}
+
 int main(){
  for(double scale:{1.,3.14159265358979323846/180.}){
-  if(!fkr::legacy_v1) test_homing(scale);
+  if(!fkr::legacy_v1) {
+   test_homing(scale);
+   test_reset_edge(scale);
+   test_reset_does_not_replay(scale);
+  }
   // Every UInt16 command without Fault Reset must retain an injected Fault,
   // including Disable Voltage, Shutdown, Switch On, Enable, Halt and mode bits.
   for(unsigned word=0;word<=0xffff;++word){
-   fkr::Drive faulted(scale);faulted.state=fkr::Drive::Fault;
+   fkr::Drive faulted(scale);
+   fault_step(faulted,0); // Observe Low before testing each possible edge.
+   fkr::Drive held(scale);
+   command(held,0x80);
+   assert(fault_step(held,word)==(fkr::legacy_v1 && (word&0x80) ? 0x40 : 8));
    faulted.in.control_word=static_cast<uint16_t>(word);faulted.step(.008);
    assert(faulted.out.actual_velocity==0 && faulted.out.actual_position==0);
    if(word&0x80) {
@@ -61,7 +148,7 @@ int main(){
   }
   // Reset never bypasses the existing preparation/explicit Enable sequence.
   fkr::Drive ready(scale);ready.state=fkr::Drive::Fault;
-  for(auto command:{std::pair<int,int>{0x80,0x40},{0,0x40},{15,0x40},
+  for(auto command:{std::pair<int,int>{0,8},{0x80,0x40},{0,0x40},{15,0x40},
                     {6,0x21},{7,0x23},{15,0x27},{7,0x23},{6,0x21},{0,0x40}}){
    ready.in.control_word=command.first;ready.step(.008);
    assert((ready.out.status_word&0x6f)==command.second);

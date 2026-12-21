@@ -1,5 +1,6 @@
 import os
 from pathlib import Path
+from functional_model.configuration import f_kr_fmu_filename
 from functional_model.runtime.fmi.runner import Fmi3Runner
 from functional_model.cia402_drive.behaviour_model.f_kr_cmmt.od_role_index import install_role_index
 from .drive_od import DriveOD
@@ -12,9 +13,8 @@ class FKrCmmtAdapter(DriveOD):
         mode = 'rotary' if profile.description.preset == 'rotary_deg' else 'linear'
         if artifact is None:
             folder = Path(os.environ.get('DEVICE_SIMULATOR_FMU_DIR', Path(__file__).resolve().parents[4] / 'model_artifacts'))
-            artifact = folder / ('FKrCmmt' + mode.title() + '-linux.fmu')
+            artifact = folder / f_kr_fmu_filename(mode)
         self._last_reset = int(self.od.read_role('device_reset_command'))
-        self._previous_control_word = int(self.od.read(0x6040))
         self._last_csp_target = self.od.read(0x607A)
         signature = {name: (kind, 'input') for name, kind, _, _ in INPUTS}
         signature.update({name: (kind, 'output') for name, kind in OUTPUTS})
@@ -57,6 +57,7 @@ class FKrCmmtAdapter(DriveOD):
     def step(self, dt):
         self._od_commands()
         before_status = self.od.read(0x6041)
+        before_mode = self.od.read(0x6061)
         target = self.od.read(0x607A)
         for name, value in self._inputs().items():
             self.runner.set(name, value)
@@ -70,12 +71,11 @@ class FKrCmmtAdapter(DriveOD):
         self.units.write(0x606C, velocity)
         self.od.write_internal(0x6041, status)
         self.od.write_internal(0x6061, mode)
-        cw = int(self.od.read(0x6040))
-        home_start_edge = bool(cw & 0x10) and not self._previous_control_word & 0x10
-        if mode == 6 and status & 0x8400 == 0x8400 and (
-                not before_status & 0x8000 or before_status & 0x100 or home_start_edge):
+        # Clear the target once on Homing completion. B15 can stay set after
+        # releasing Start, and B12 in PP is a set-point acknowledgement.
+        was_complete = before_mode == 6 and (before_status & 0x3400) == 0x1400
+        if mode == 6 and (status & 0x3400) == 0x1400 and not was_complete:
             self.od.write_internal(0x607A, 0)
-        self._previous_control_word = cw
         if mode == 8 and (status & 0x6f) == 0x27:
             if target != self._last_csp_target:
                 if not before_status & 0x8000:
@@ -90,11 +90,11 @@ class FKrCmmtAdapter(DriveOD):
 
 INPUTS = (
     ('control_word', 'UInt16', 0x6040, 0), ('mode_request', 'Int8', 0x6060, 0),
-    ('quick_stop_option', 'Int16', 0x605A, 0), ('target_position', 'Float64', 0x607A, 0),
+    ('quick_stop_mode', 'Int16', 0x605A, 0), ('target_position', 'Float64', 0x607A, 0),
     ('target_velocity', 'Float64', 0x60FF, 0), ('profile_velocity', 'Float64', 0x6081, 0),
     ('profile_acceleration', 'Float64', 0x6083, 0), ('profile_deceleration', 'Float64', 0x6084, 0),
-    ('quick_stop_deceleration', 'Float64', 0x6085, 0), ('position_min', 'Float64', 0x607D, 1),
-    ('position_max', 'Float64', 0x607D, 2), ('positive_velocity_limit', 'Float64', 0x607F, 0),
+    ('quick_stop_deceleration', 'Float64', 0x6085, 0), ('software_position_limit_min', 'Float64', 0x607D, 1),
+    ('software_position_limit_max', 'Float64', 0x607D, 2), ('positive_velocity_limit', 'Float64', 0x607F, 0),
     ('negative_velocity_limit', 'Float64', 0x2183, 12), ('position_window', 'Float64', 0x6067, 0),
     ('position_window_time', 'Float64', 0x6068, 0),
     ('jog_low_velocity', 'Float64', 0x2186, 2), ('jog_high_velocity', 'Float64', 0x2186, 5),

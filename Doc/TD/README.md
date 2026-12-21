@@ -21,7 +21,7 @@ DT Demo 완료 전에는 버그 및 이미 구현된 기능의 미비점만 TD�
 
 | 항목 | 문제 | 상태 | 관련 RF |
 | --- | --- | --- | --- |
-| [TD-009](TD-009-f-kr-fault-reset-rising-edge.md) | F-KR CMMT FMU가 B7 유지 중 재발한 Fault까지 해제 | 등록 / 미착수 | RF-015/018/022 · [RF-029](../RF/RF-029-cia402-drive-common-adapter.md) |
+| [TD-009](TD-009-f-kr-fault-reset-rising-edge.md) | F-KR CMMT FMU가 B7 유지 중 재발한 Fault까지 해제 | [완료 / v2 코어·FMU 검증](../Validation/RF-029/2026-12-21-td-009-fault-reset.md) | RF-015/018/022 · [RF-029](../RF/RF-029-cia402-drive-common-adapter.md) |
 | [TD-010](TD-010-f-kr-homing-statusword.md) | F-KR 직선·회전 FMU의 Homing B13·B12·B10 상태 조합 수정 | [완료 / v2 코어·FMU 검증](../Validation/RF-029/2026-12-21-td-010-homing.md) | [RF-029](../RF/RF-029-cia402-drive-common-adapter.md) · Motion Server TD-061 |
 
 [작업 일지](../Work_log.md) · [RF 목록](../RF/README.md)
