@@ -40,11 +40,22 @@ class DeviceTests(unittest.TestCase):
         self.assertEqual(self.config.ipc_us, 2000)
         self.assertEqual(fleet.devices[0].adapter.od.read(0x6041), 0x40)
 
+    def test_ipc_period_default_and_override(self):
+        key = 'DEVICE_SIMULATOR_IPC_PERIOD_US'
+        self.env.pop(key)
+        self.config = parse(self.env, self.root)
+        self.assertEqual(self.open().describe()['ipc_period_us'], 2000)
+        for period in (1000, 4000):
+            with self.subTest(period=period):
+                self.env[key] = str(period)
+                self.assertEqual(parse(self.env, self.root).ipc_us, period)
+
     def test_reject_bad_settings(self):
         with self.assertRaises(ValueError):
             parse(dict(self.env,KICKCAT_INTERFACE='--offline'), self.root)
         for key, value in [('AXIS_MODELS','0:f_kr_cmmt'), ('MODEL_PORT','0'),
-                           ('IPC_PERIOD_US','0'), ('AXIS_MODES','0:a,1:linear,2:linear'),
+                           ('IPC_PERIOD_US','0'), ('IPC_PERIOD_US',''),
+                           ('AXIS_MODES','0:a,1:linear,2:linear'),
                            ('IO_io0_BINDINGS','1:DO:0=loader1.extended'),
                            ('IO_io0_BINDINGS','1:DO:0=virtual-axis-0.extend'),
                            ('IO_io0_BINDINGS','1:DO:0=a.extend,1:DO:0=b.extend')]:

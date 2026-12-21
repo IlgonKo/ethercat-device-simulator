@@ -28,11 +28,25 @@ The host [Compose project](../docker/compose.dtc.yaml) uses the name `dtc-m3`. T
 - Configure the axes through bus indices, names and linear or rotary modes. CPX bindings associate channels with named external instances. The example matches the three axes and two loaders in [models.json](../emulator/models.json).
 - Select FMUs and presets in the emulator. The DTC rejects local model settings such as `DEVICE_SIMULATOR_AXIS_MODELS`.
 - The lab launcher resolves the state path relative to `dtc/.env` and restricts it to a dedicated subdirectory under `build/rf028/`. Preserve it when cleaning build outputs. The default is `build/rf028/state`. The runtime stores one parameter file per axis and the C++ Slave stores PDO mappings under `pdo-mappings/`.
-- The trial IPC period of 2,000 µs uses elapsed real time. The communication client sends one input image per accepted batch in an active session. Enable `DEVICE_SIMULATOR_DEBUG_LOGS` to inspect `ipc_batch`, `ipc_skipped`, `ipc_failures` and UDP image counts.
+- The IPC period defaults to 2 ms of elapsed real time. Set `DEVICE_SIMULATOR_IPC_PERIOD_US` to a positive interval in microseconds to override it. Omitting the setting uses 2,000 µs. The EtherCAT cycle, Simulation Step and Time Gear remain independent of this interval. The communication client sends one input image per accepted batch in an active session. Enable `DEVICE_SIMULATOR_DEBUG_LOGS` to inspect `ipc_batch`, `ipc_skipped`, `ipc_failures` and UDP image counts.
 - The lab peer defaults to UDP 127.0.0.1 port 17027. The local IPC timeout is 100 ms. The external session watchdog is 500 ms. A missing peer allows EtherCAT initialization and local SDO access. Automatic reconnection does not authorize motion.
 
 Use `bash scripts/docker/dtc/start.sh` only for the physical lab. Use `status.sh`, `logs.sh` and `stop.sh` in the same directory to operate this project. They work independently of edits to the device configuration.
 
+## Windows Motion Server lab profile
+
+Use a separate Motion Server configuration and set `PYSOEM_INTERFACE` to the Windows NIC wired directly to the lab port. The following values match [the DTC example](.env.example). Set the CPX module index stride explicitly so the second module starts at the index expected by the fixed PDO layout.
+
+```ini
+MOTION_SERVER_BUS=0: axis:cmmt-as, 1: axis:cmmt-as, 2: axis:cmmt-as, 3: io:cpx_ap_i_ec:io0
+MOTION_SERVER_IO_io0_MODULES=1: DO:8, 2: DI:8
+MOTION_SERVER_IO_io0_MODULE_PDO_INDEX_STRIDE=0x0010
+PYSOEM_CYCLE_TIME=0.004
+PYSOEM_DC_ENABLED=0
+```
+
+Expect four slaves in OP and a working counter of 12. The test endpoint can establish a session while simulation remains at Step 0. In that case the drives stay at `0x0040` and the initial drive state checks in Motion Server report warnings. An EtherCAT OP state alone does not confirm that the drives can move.
+
 ## Current boundary
 
-The stage 1–4 image exchanges I/O and drive data with the external endpoint. It keeps the latest completed Step as its target. Only the automated peer tests explicitly initialize and start a simulated run and advance targets. The product simulation clock follows in RF-031. A watchdog fault remains latched on the virtual drives across reconnects. Full recovery follows in RF-032. See the [test report](../Doc/Validation/RF-028/2026-12-21-runtime.md) for coverage and pending physical work.
+The M3 image exchanges I/O and drive data with the external endpoint. It keeps the latest completed Step as its target. Only the automated peer tests explicitly initialize and start a simulated run and advance targets. The product simulation clock follows in RF-031. A watchdog fault remains latched on the virtual drives across reconnects. Full recovery follows in RF-032. See the [automated tests](../Doc/Validation/RF-028/2026-12-21-runtime.md) and [physical EtherCAT results](../Doc/Validation/RF-028/2026-12-21-physical.md) for scope and measurements.

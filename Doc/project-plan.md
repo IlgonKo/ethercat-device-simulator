@@ -6,17 +6,17 @@
 
 M3부터 이 제품명을 사용한다. DTC는 실제 제어 시스템과 외부 동작 모델을 공통 EtherCAT 인터페이스로 연결하고 시뮬레이션 시간 진행을 제어한다. Soft ESC v1.0의 릴리즈 기록 및 기존 실행 명칭은 유지한다.
 
-**RF-026·027 완료 · RF-028의 1~4단계 자동 검증 완료 · 물리 EtherCAT 연동 대기.** [ADR-012](Design/ADR-012-external-model-interface.md)에 따라 DTC는 프로파일별 공통 어댑터로 외부 동작 모델을 EtherCAT에 연결한다. Omniverse에서 FMU와 필요한 Wrapper를 같은 시뮬레이션 시간으로 실행한다. 기존 v1.0의 로컬 실행 검증은 유지한다. M3 전환 이후 로컬 실행 경로의 병행 지원 여부는 미정이다.
+**RF-026~028 완료 · IPC 기본 주기 2 ms 확정.** [ADR-012](Design/ADR-012-external-model-interface.md)에 따라 DTC는 프로파일별 공통 어댑터로 외부 동작 모델을 EtherCAT에 연결한다. Omniverse에서 FMU와 필요한 Wrapper를 같은 시뮬레이션 시간으로 실행한다. 기존 v1.0의 로컬 실행 검증은 유지한다. M3 전환 이후 로컬 실행 경로의 병행 지원 여부는 미정이다.
 
 ### M3 구현 계획
 
-[RF 목록](RF/README.md)의 제품 항목 31건에는 M3 9건이 포함된다. RF-026과 RF-027은 **완료**, RF-028은 **진행 중**, 나머지 6건은 예정이다. [독립 UDP 시험](Validation/RF-026/2026-12-21-udp.md)을 통과했다. [RF-027 1~4단계](Validation/RF-027/2026-12-21-emulator.md)와 [5단계 Docker 통합](Validation/RF-027/2026-12-21-docker.md)을 검증했다. [Device Profile Runtime의 1~4단계 시험](Validation/RF-028/2026-12-21-runtime.md)을 통과했다. 다음은 Windows Motion Server와 시험 전용 eno1을 사용하는 RF-028 5단계다. 외부 실행부 측 모듈은 이후 Omniverse로 이식한다. 각 작업의 범위와 합격 기준은 개별 문서에서 관리한다.
+[RF 목록](RF/README.md)의 제품 항목 31건에는 M3 9건이 포함된다. RF-026~028은 **완료**했고 나머지 6건은 예정이다. [독립 UDP 시험](Validation/RF-026/2026-12-21-udp.md)을 통과했다. [RF-027 1~4단계](Validation/RF-027/2026-12-21-emulator.md)와 [5단계 Docker 통합](Validation/RF-027/2026-12-21-docker.md)을 검증했다. [Device Profile Runtime의 1~4단계 시험](Validation/RF-028/2026-12-21-runtime.md)을 통과했다. [5단계 물리 시험](Validation/RF-028/2026-12-21-physical.md)에서 Windows Motion Server와 시험 전용 `eno1`을 직결해 3축·CPX 통신, 외부 실행부 단절·재연결 및 IPC 1·2·4 ms를 비교했다. 실제 경과 시간 기준 IPC 기본 주기를 2 ms로 확정했다. 외부 실행부 측 모듈은 이후 Omniverse로 이식한다. 각 작업의 범위와 합격 기준은 개별 문서에서 관리한다.
 
 | 단계 | 작업 | 선행 RF | 주요 검증 |
 | --- | --- | --- | --- |
 | 1 | [RF-026](RF/RF-026-external-model-communication.md) 외부 동작 모델 UDP 통신 (완료) | 없음 | 양방향 기준 패킷, 세션·WD, 최신 전체 이미지 교환 |
-| 1 | [RF-027](RF/RF-027-fmu-runtime-emulator.md) FMU Runtime Emulator | [RF-026](RF/RF-026-external-model-communication.md) | 실제 FMU의 2 ms Step과 UDP 입출력 재현 |
-| 2 | [RF-028](RF/RF-028-device-profile-runtime.md) Device Profile Runtime | [RF-026](RF/RF-026-external-model-communication.md) | 단일 OD와 주기 단위 IPC, EtherCAT 비동기 응답 |
+| 1 | [RF-027](RF/RF-027-fmu-runtime-emulator.md) FMU Runtime Emulator (완료) | [RF-026](RF/RF-026-external-model-communication.md) | 실제 FMU의 2 ms Step과 UDP 입출력 재현 |
+| 2 | [RF-028](RF/RF-028-device-profile-runtime.md) Device Profile Runtime (완료) | [RF-026](RF/RF-026-external-model-communication.md) | 단일 OD와 주기 단위 IPC, EtherCAT 비동기 응답 |
 | 2 | [RF-029](RF/RF-029-cia402-drive-common-adapter.md) CiA 402 Drive 공통 어댑터 | [RF-027](RF/RF-027-fmu-runtime-emulator.md), [RF-028](RF/RF-028-device-profile-runtime.md) | 가상축 PP와 모드별 동작, B7·B15 관측 |
 | 2 | [RF-030](RF/RF-030-remote-io-common-adapter.md) Modular Remote I/O 공통 어댑터 | [RF-027](RF/RF-027-fmu-runtime-emulator.md), [RF-028](RF/RF-028-device-profile-runtime.md) | CPX 채널 바인딩, 실린더·아날로그 지연, OP 이탈 |
 | 3 | [RF-031](RF/RF-031-simulation-time-manager.md) Simulation Time Manager | [RF-027](RF/RF-027-fmu-runtime-emulator.md), [RF-028](RF/RF-028-device-profile-runtime.md) | 모델 구성별 Benchmark, 공통 배율과 누적 Step 제어 |
@@ -25,7 +25,7 @@ M3부터 이 제품명을 사용한다. DTC는 실제 제어 시스템과 외부
 | 4 | [RF-034](RF/RF-034-omniverse-runtime-integration.md) Omniverse 실환경 연동 검증 | [RF-033](RF/RF-033-m3-ethercat-integration.md) | 실제 ovFMI·기구 모델 연동과 에뮬레이터 결과 대조 |
 
 1. **통신과 시험 환경 구축** — RF-026은 모의 송수신으로 먼저 검증한다. RF-027은 Edge-ubuntu의 별도 컨테이너에서 동작 모델을 실행한다.
-2. **DTC 구조 전환** — RF-028은 RF-026 이후 RF-027과 병행할 수 있다. 두 작업을 마치면 RF-029와 RF-030을 진행한다. Fault Reset 상승 에지 수정은 [TD-009](TD/TD-009-f-kr-fault-reset-rising-edge.md)에서 관리한다.
+2. **DTC 구조 전환** — RF-027과 RF-028을 완료했다. 다음 작업은 RF-029와 RF-030이다. Fault Reset 상승 에지 수정은 [TD-009](TD/TD-009-f-kr-fault-reset-rising-edge.md)에서 관리한다.
 3. **시간과 장애 관리** — RF-031은 RF-027·028 이후 어댑터 작업과 병행할 수 있다. 앞선 단일 축 시험에서는 시험 도구가 1배 기준의 누적 목표 Step을 제공한다. RF-032에서 프로파일별 복구와 공통 실행 장애를 함께 검증한다.
 4. **시스템 통합 검증** — RF-033의 에뮬레이터 시험과 RF-034의 실제 Omniverse 결과를 분리한다. 대상 환경을 확보하면 RF-034의 FMI 자료형·Wrapper 호환성 시험은 먼저 진행할 수 있다.
 

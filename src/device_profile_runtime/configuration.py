@@ -85,7 +85,7 @@ def parse(env, base):
             Layout(models, outputs)
     return Configuration(
         devices, models, (Path(base) / value('STATE_DIR')).resolve(), nic,
-        number('IPC_PERIOD_US'), (value('MODEL_HOST'), number('MODEL_PORT', high=65535)),
+        number('IPC_PERIOD_US', 2000), (value('MODEL_HOST'), number('MODEL_PORT', high=65535)),
         dict(initial_ms=number('MODEL_INITIAL_TIMEOUT_MS', 5000),
              watchdog_ms=number('MODEL_WATCHDOG_MS', 500),
              retry_ms=number('MODEL_RETRY_INTERVAL_MS', 1000)),

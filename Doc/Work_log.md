@@ -1640,4 +1640,17 @@ Halt bit8 거부 예외 제거, FMU 전달 시에만 bit8 마스킹. OD 원본 �
 - [RF-028](RF/RF-028-device-profile-runtime.md)에 다섯 단계의 구현 계획을 기록했다. 장치 OD와 저장 기능을 로컬 FMU 실행에서 분리했다. 축과 CPX의 최신 이미지를 C++에서 한 요청으로 묶고 Python에서 RF-026 UDP 통신 모듈과 연결했다.
 - [전용 Docker 구성](../dtc/README.md)과 자동 시험을 추가했다. 물리 NIC 없이 KickCAT 프레임과 SDO, IPC 지연 및 누락, 장치·세션 Watchdog, 외부 실행부 지연 기동과 재연결을 검증했다. 수신 중단 중에도 KickCAT 내부 Watchdog이 동작하도록 수정했다.
 - [시험 결과](Validation/RF-028/2026-12-21-runtime.md)는 RF-028 14건, C++ 8건, 기존 M3 51건, 단위 시험 164건 통과다. 운영 Soft ESC와 Motion Server는 재시작하지 않았다.
-- RF-028은 진행 중이다. 5단계에서는 Windows Motion Server와 전용 eno1 직결 후 실제 WKC와 IPC 1·2·4 ms 후보를 비교한다.
+- 1~4단계 종료 시점에는 Windows Motion Server와 전용 eno1 직결 후 WKC와 IPC 1·2·4 ms 후보를 비교하는 5단계가 남았다.
+
+## 2026-12-21 — RF-028 5단계 물리 EtherCAT 시험
+
+- [RF-028](RF/RF-028-device-profile-runtime.md) 1~4단계를 `4ef907f`로 푸시한 후 Windows 내장 NIC와 Edge-ubuntu의 `eno1`을 직결했다. 시험용 Motion Server의 CPX 모듈 간격을 `0x0010`으로 맞춰 가상축 3개와 CPX 1개가 OP에 진입했다.
+- Emulator 지연 기동·정지·재연결 시험 19,500주기 모두 WKC 12/12였다. 통신 단절로 발생한 세 축의 Fault는 재접속 후에도 유지됐다. 모델 Step은 0이었고 이동 명령은 보내지 않았다.
+- IPC 1·2·4 ms 조건을 두 회씩 비교하고 [5단계 결과](Validation/RF-028/2026-12-21-physical.md)에 기록했다. 2 ms에서 WKC는 17,500회 모두 정상이었고 IPC 건너뜀은 3회였다. 4 ms 첫 시험에서 수신값 `-1`이 한 번 발생했다. 다음 주기에 복귀했고 재시험에서는 재현되지 않았다.
+- 운영 Master의 WKC는 비교 전·중·후 상태 조회에서 24/24였다. Windows 시험 서버와 시험 컨테이너만 종료하고 시험 설정을 2 ms·디버그 OFF로 복원했다.
+
+## 2026-12-21 — RF-028 완료
+
+- [RF-028](RF/RF-028-device-profile-runtime.md)의 기본 IPC 주기를 실제 시간 기준 2 ms로 확정했다. M3 설정에서 `DEVICE_SIMULATOR_IPC_PERIOD_US`를 생략하면 2000 µs를 적용하고 명시한 값은 유지한다. EtherCAT 주기와 Simulation Step은 독립적으로 동작한다.
+- [기본값 회귀 시험](Validation/RF-028/2026-12-21-runtime.md)을 추가했다. DTC 이미지 빌드 중 15건이 통과했고, 설정 명시·생략 시 4개 Slave 구성과 Docker 루프백 재연결을 확인했다. 운영 환경은 변경하지 않았다.
+- 다음 논의는 [RF-029](RF/RF-029-cia402-drive-common-adapter.md)의 CiA 402 Drive 공통 어댑터다.

@@ -1,7 +1,7 @@
 # RF-028 — Device Profile Runtime
 
-- 현재 상태: **진행 중**
-- 상태 상세: M3 Phase 2 · 1~4단계 구현·자동 검증 완료 · 5단계 물리 시험 대기
+- 현재 상태: **완료**
+- 상태 상세: M3 Phase 2 · 1~5단계 검증 완료 · IPC 기본 주기 2 ms 확정 · 2026-12-21
 - 등록일: 2026-12-21
 - 선행 작업: [RF-026](RF-026-external-model-communication.md)
 - 관련 문서: [ADR-012](../Design/ADR-012-external-model-interface.md) · [M3 구현 계획](../project-plan.md) · [RF 목록](README.md)
@@ -34,8 +34,9 @@
 - 주기 IPC 요청은 전체 장치에 대해 동시에 최대 한 건만 허용한다. 예정 시각에 이전 요청이 끝나지 않았으면 해당 회차를 건너뛴다. 밀린 요청을 저장하거나 연속 실행하지 않는다. 이전 요청이 끝난 뒤 다음 예정 시각에 최신 스냅샷을 새로 확보한다. 개별 SDO 요청에는 이 건너뛰기 정책을 적용하지 않는다.
 - 주기 IPC 요청의 응답 지연과 건너뛴 회차 수를 성능 통계에 기록한다.
 
-**주기 설정값 — 시험 후보**
-M3 전용 `.env`에서 `DEVICE_SIMULATOR_IPC_PERIOD_US`로 간격을 지정한다. 최초 시험 후보는 `2000` µs(2 ms)이며 제품 기본값은 미확정이다. [RF-031](RF-031-simulation-time-manager.md)의 공통 2 ms Step은 시뮬레이션 시간 단위다. IPC 주기는 실제 부하에서 응답 지연과 실행 누락 횟수를 측정해 정한다.
+**IPC 기본 주기 — 2 ms**
+
+[물리 시험 결과](../Validation/RF-028/2026-12-21-physical.md)를 검토해 실제 경과 시간 기준 **2 ms**를 기본 주기로 확정했다. M3 전용 `.env`에서 `DEVICE_SIMULATOR_IPC_PERIOD_US`를 생략하면 [설정 모듈](../../src/device_profile_runtime/configuration.py)이 `2000` µs를 적용한다. 양의 정수를 지정하면 해당 간격을 사용하며 빈 값과 0은 거부한다. EtherCAT 주기와 [RF-031](RF-031-simulation-time-manager.md)의 Simulation Step 및 Time Gear는 IPC 주기를 변경하지 않는다.
 
 ### DTC의 UDP 입력 송신 — 주기 IPC 요청에 연동
 
@@ -80,7 +81,7 @@ M3 전용 `.env`에서 `DEVICE_SIMULATOR_IPC_PERIOD_US`로 간격을 지정한�
 | 2. C++ 일괄 IPC | 축별 요청과 CPX 전용 루프를 M3에서 독립 주기 스냅샷으로 통합한다. 기존 Slave의 매핑과 개별 SDO 처리를 유지한다. | 모의 상대와 단일·복수 프레임, 원자적 피드백 교체, 지연 시 건너뛰기, 비차단 프레임 반환과 계측을 검증한다. |
 | 3. Python Runtime과 UDP | 일괄 IPC 요청을 [RF-026](RF-026-external-model-communication.md) 통신 모듈에 연결한다. 시험용 변환과 모의 실행부로 연결·준비·장애 경계를 검증한다. | 실제 UDP로 송신 횟수와 WD, 최신 출력, 미연결 기동·운전 차단·재연결, SDO 독립성을 검증한다. |
 | 4. M3 Docker와 자동 통합 | 전용 이미지·Compose·설정·저장소·실행 스크립트를 구성한다. v1.0 운영 환경을 유지한다. | 물리 Master 없이 두 프로세스와 외부 실행부의 통합·회귀 시험을 수행하고, FMU 미포함과 운영 환경 분리를 확인한다. |
-| 5. 물리 EtherCAT | Windows Motion Server와 Edge-ubuntu의 시험 전용 eno1을 사용한다. 실제 배선과 운영 분리를 확인한 후 사용자와 함께 진행한다. | 검색·초기화·SDO·PDO·WKC, 외부 실행부 정지, 운영 영향과 1·2·4 ms 후보별 IPC 지연·누락을 비교한다. 제품 기본 주기는 실측 후 결정한다. |
+| 5. 물리 EtherCAT | Windows Motion Server와 Edge-ubuntu의 시험 전용 eno1을 사용한다. 실제 배선과 운영 분리를 확인한 후 사용자와 함께 진행한다. | 검색·초기화·SDO·PDO·WKC, 외부 실행부 정지, 운영 영향과 1·2·4 ms 후보별 IPC 지연·누락을 비교한다. 실측을 바탕으로 기본 주기를 2 ms로 확정했다. |
 
 1~4단계는 물리 장치 운전 없이 자동 시험한다. 실제 모델별 상세 변환은 RF-029·030, 배율·목표 Step 산정은 RF-031, 전체 복구 시나리오는 RF-032에서 구현한다. 물리 Master와의 운전 검증은 별도 기록한다.
 
@@ -106,15 +107,20 @@ M3 전용 `.env`에서 `DEVICE_SIMULATOR_IPC_PERIOD_US`로 간격을 지정한�
 
 ### 5단계 물리 EtherCAT 시험
 
-- [ ] [시험 구성](../project-plan.md)에 따라 Windows 전용 NIC와 Edge-ubuntu `eno1` 직결, 운영 `enp1s0`과의 분리를 확인한다.
-- [ ] Windows Motion Server로 검색, 초기화, 개별 SDO, PDO 및 WKC를 확인한다. 외부 실행부 정지·재연결 시에도 EtherCAT 통신 유지와 자동 Enable 차단을 확인한다.
-- [ ] 1·2·4 ms 설정별 IPC 지연과 건너뜀, WKC, 운영 환경 영향을 비교한다. 제품 기본 주기는 실측 결과를 검토한 후 결정한다.
+- [x] [시험 구성](../project-plan.md)에 따라 Windows 전용 NIC와 Edge-ubuntu `eno1` 직결, 운영 `enp1s0`과의 분리를 확인한다.
+- [x] Windows Motion Server로 검색, 초기화, 개별 SDO, PDO 및 WKC를 확인한다. 외부 실행부 정지·재연결 시에도 EtherCAT 통신 유지와 자동 Enable 차단을 확인한다.
+- [x] 1·2·4 ms 설정별 IPC 지연과 건너뜀, WKC, 운영 환경 영향을 비교한다.
+- [x] 실측 결과를 검토해 제품 기본 주기를 2 ms로 확정하고 설정 생략·명시적 변경·잘못된 입력을 검증했다.
+
+[5단계 물리 검증 보고서](../Validation/RF-028/2026-12-21-physical.md)에 각 조건의 두 차례 실측값과 운영 포트 비교를 기록했다. Windows Motion Server가 3축과 CPX 1대를 OP로 초기화했다. Emulator 지연 기동·정지·재연결 19,500주기 모두 WKC가 12/12였고, 재연결 후 세 축의 Fault가 유지됐다.
+
+정상 연결에서 2 ms 두 회차 모두 WKC가 12/12였다. 약 60초 집계에서 1·2·4 ms의 IPC 건너뜀은 각각 35·3·0회였다. 4 ms 1차에서 `WKC=-1`이 1회 발생하고 다음 주기에 회복했다. 재시험에서는 재현되지 않았다. 이 결과는 외부 실행부가 Step 0을 유지한 통신 시험에 한정된다.
 
 운전 모드별 변환은 RF-029·030, 배율 계산은 RF-031, 장애 상태 전이의 종합 검증은 RF-032에서 다룬다.
 
 ## 검증 기록
 
-[2026-12-21 자동 검증 보고서](../Validation/RF-028/2026-12-21-runtime.md) · [M3 실행 안내](../../dtc/README.md) · [설정 예시](../../dtc/.env.example)
+[2026-12-21 자동 검증 보고서](../Validation/RF-028/2026-12-21-runtime.md) · [물리 EtherCAT 시험](../Validation/RF-028/2026-12-21-physical.md) · [M3 실행 안내](../../dtc/README.md) · [설정 예시](../../dtc/.env.example)
 
 - [C++ 일괄 IPC](../../src/ethercat_slave/ipc/batch.h)와 [실제 시간 기준 일정](../../src/ethercat_slave/ipc/schedule.h), [Python Runtime](../../src/device_profile_runtime/runtime.py), [Docker 구성](../../docker/compose.dtc.yaml)을 구현했다.
 - 전용 이미지에 로컬 FMU를 포함하지 않았다. 외부 실행부를 늦게 기동하거나 재시작해도 DTC가 새 세션을 수립했다. 실제 FMU 5개를 사용한 Docker 시험에서 세션 수립 후 운전은 시작하지 않았다.
