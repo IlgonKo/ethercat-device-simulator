@@ -1696,3 +1696,9 @@ Halt bit8 거부 예외 제거, FMU 전달 시에만 bit8 마스킹. OD 원본 �
 - [시험 스크립트](../scripts/docker/dtc/test-drive.sh)를 추가했다. DTC 회귀 19건과 4축 단독 시험, Motion Server `6d68ef6`의 TD-061 처리 함수를 연결한 시험이 통과했다. PP·PV·Jog·정지, Homing, Fault Reset과 Copley 제한 범위를 검증했다. 정식 F-KR v2 두 축과 한 Step 완료·Fault 주입용 시험축을 구분했다.
 - [검증 기록](Validation/RF-029/2026-12-21-docker-drive.md)에 B4 처리 지연과 이전 완료 패킷 재전송 결과를 남겼다. PP·PV 복귀 후 즉시 재요청은 정상이다. 이전 모드를 Homing으로 강제하고 직전 B4 해제가 모델에 반영되기 전에 다시 요청한 경우에는 새 계산 없이 완료됐다. 준비 상태 확인 뒤 재요청한 비교 시험은 통과했다.
 - [RF-029](RF/RF-029-cia402-drive-common-adapter.md)는 진행 중이다. 같은 모드 재요청 경계의 지원 범위와 5단계 Windows Motion Server 물리 시험이 남았다. 운영 컨테이너와 제품 코드는 변경하지 않았다.
+
+## 2026-12-22 — RF-029 — 5단계 Windows Motion Server 물리 연동 및 완료
+
+- [RF-029](RF/RF-029-cia402-drive-common-adapter.md) 5단계를 진행했다. Windows TD-061 서버와 Edge-ubuntu 전용 `eno1`에서 외부 F-KR v2 직선축 1대의 PP·PV·Jog, Stop·Disable, 재활성화를 검증했다. RF-031 적용 전 시험 시계로 2 ms 단위의 목표 Step을 공급했다.
+- [시험 결과](Validation/RF-029/2026-12-22-physical.md)에 Homing 79건의 B4 해제와 PP·PV 복원, 중간 상태를 생략한 재Homing 24건, 활성 세션 중 중복 요청 2건 거부를 기록했다. 모드 6을 유지하며 B4 해제가 모델에 반영되기 전에 다시 요청하는 다른 Master와의 호환성은 후속 검토로 분리했다. DTC 동작을 유지하고 RF-029를 완료했다.
+- 세 회차 전체 77,624회 중 WKC 3이 77,623회였다. 1회 `-1`은 다음 주기에 회복했고 원인은 미확정이다. 마지막 정상 조건 재시험은 31,068회 모두 WKC 3이었다. 시험축 정지·Servo Off와 제어권 반납 후 시험 서버 및 컨테이너를 정리했다. 운영 버스와 제품 소스는 유지했다.

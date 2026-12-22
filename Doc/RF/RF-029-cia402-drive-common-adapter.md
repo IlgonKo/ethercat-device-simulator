@@ -1,7 +1,7 @@
 # RF-029 — CiA 402 Drive 공통 어댑터 (CiA 402 Drive Common Adapter)
 
-- 현재 상태: **진행 중**
-- 상태 상세: M3 Phase 2 · 1~3단계 완료 · 4단계 Docker 기본 시나리오 통과 · 동일 모드 재요청 경계 1건 미해결 · 5단계 대기
+- 현재 상태: **완료**
+- 상태 상세: M3 Phase 2 · 1~5단계 검증 완료 · Windows Motion Server TD-061 연동 · 2026-12-22
 - 등록일: 2026-12-21
 - 선행 작업: [RF-027](RF-027-fmu-runtime-emulator.md), [RF-028](RF-028-device-profile-runtime.md)
 - 관련 문서: [ADR-012](../Design/ADR-012-external-model-interface.md) · [ADR-013](../Design/ADR-013-drive-model-interface.md) · [M3 구현 계획](../project-plan.md) · [RF 목록](README.md)
@@ -20,7 +20,7 @@
 | 4 | Docker 자동 통합 시험 | PP·PV·Jog·Homing·Stop·Fault Reset, 중간 상태 누락과 Start 지연 |
 | 5 | Windows Motion Server와 물리 EtherCAT 시험 | 전용 `eno1`에서 TD-061 연계, 이전 모드 복원, WKC와 통신 안정성 |
 
-1~4단계는 자동 시험으로 진행하고 5단계는 사용자와 함께 진행한다. RF-031 적용 전에는 시험 도구가 1배속 기준 누적 목표 Step을 제공한다.
+1~4단계 자동 시험과 5단계 Windows Motion Server 물리 연동을 완료했다. RF-031 적용 전이므로 시험 도구가 1배속 기준 누적 목표 Step을 제공했다.
 
 ## 구현 범위
 
@@ -83,7 +83,7 @@ B15는 완료 판정에 포함하지 않는다. Copley의 고정 B15도 Homing �
 | 입력 17개·출력 4개 | 공통 이름·타입·단위 직접 지원 | Wrapper에서 이름·단위·카운트 변환. 공통 항목 중 일부만 적용 |
 | PP, Enable·Disable, Fault·Reset | 직접 지원. B7 유지 시간은 DTC에서 처리 | 기존 FMU 지원. Wrapper가 Disable 뒤 이전 PP의 재실행을 차단하고 새 시작을 기다림 |
 | 속도와 가감속 | 독립 설정 | Wrapper가 프로파일 속도·가속도를 변환. 가속도와 감속도가 같아야 함 |
-| PV·Jog·가상 Homing | 직접 지원. 4단계 Docker 운전 통과, 5단계 물리 시험 예정 | 미지원. 요청 시 해당 축 Fault. Wrapper가 B15를 1로 고정하며 Homing 완료 의미는 없음 |
+| PV·Jog·가상 Homing | 직접 지원. 4단계 Docker 및 5단계 단일 직선축 물리 연동 통과 | 미지원. 요청 시 해당 축 Fault. Wrapper가 B15를 1로 고정하며 Homing 완료 의미는 없음 |
 | Halt·Quick Stop·한계·도달 설정 | 모델 동작 및 설정은 ADR-013 기준 | Halt는 Wrapper가 무시. Quick Stop 설정·소프트웨어 한계·속도 한계·도달 창은 공통 입력으로 설정할 수 없음 |
 | CSP | 선택 기능. 이번 단계 확인 범위 밖 | 미지원 |
 | B8 Moving·B7 유지 중 Fault 재발 동등성 | F-KR 코어 및 B7 유지 처리 개별 검증 | F-KR과의 동등성 미확인 |
@@ -95,18 +95,25 @@ Copley는 PP 중심의 제한적 호환 모델이다. 두 축 종류의 Interfac
 - [x] v1 유지보수 기준을 태그로 보존한다. v2 직선·회전 FMU 빌드 전후에 기존 v1 파일과 해시가 같고 운영 설정은 유지되는지 확인한다.
 - [x] 두 축의 M3 프리셋이 v2를 선택하는지 확인한다. 입력 17개·출력 4개의 이름, 타입, 단위를 대조하고 v1 혼입·축 종류 불일치·파일 누락을 검출한다.
 - [x] 직선·회전축의 입출력 타입·부호·단위, 축별 독립성, SDO/PDO 갱신과 기존 파라미터 의미를 검증한다.
-- [ ] Windows Motion Server에서 물리 EtherCAT을 통해 에뮬레이터의 단일 F-KR 축을 운전한다. PP 수락·도달, PV·Jog, 가상 Homing, 정지와 재시작 조건을 확인한다.
+- [x] Windows Motion Server에서 물리 EtherCAT을 통해 에뮬레이터의 단일 F-KR 축을 운전한다. PP 수락·도달, PV·Jog, 가상 Homing, 정지와 재시작 조건을 확인한다.
 - [x] B7의 실제 상승·해제, High 유지 중 Fault 재발, IPC에서 놓친 요청의 수동 재시도를 확인한다. 자동 해제·자동 재전송 없이 Reset 후 준비 전이와 명시적 Enable을 검증한다. 배율별 회귀는 RF-031·033에서 반복한다.
 - [x] 직선·회전 FMU에서 준비·진행·중단·성공과 PP 전환 시 B12의 역할을 검증한다. 오류와 원점 획득 후 목표 미도달을 포함한 모든 조합을 모의 피드백으로 대조한다. B13=1 또는 B12=1·B10=0에서 정상 복원하지 않는다.
 - [x] 한 Step에 끝난 Homing과 여러 Step 중 최종 출력만 전달된 재Homing을 시험한다. 진행 상태와 B15 OFF가 보이지 않아도 정상 종료를 확인하고 B4 해제와 이전 모드 복원을 완료해야 한다. PDO·SDO의 Statusword는 동일해야 한다.
 - [x] Start 반영을 지연하고 이전 완료 패킷을 기존 순번으로 다시 전달한다. 모드 재진입과 같은 모드에서 준비가 끝난 뒤 재요청하는 경로를 구분한다. 원점이 달라지는 시험에서 새 좌표가 적용되기 전에 이전 모드로 복원하지 않고, B4 High 유지 중 재시작하지 않아야 한다. 위치 비교는 시험 검증에만 사용한다.
-- [ ] 같은 모드에서 직전 B4 해제가 모델에 반영되기 전에 재요청하는 조건의 지원 범위를 정한다. 지원 시 이전 완료값으로 조기 종료되지 않는지 확인한다.
+- [x] 연속 Homing의 지원 범위를 확정했다. Motion Server가 활성 세션의 중복 요청을 거부하고, 이전 모드 복원과 정지 확인 후 새 요청을 처리하는 경로를 검증했다.
 - [x] F-KR 두 v2 FMU의 회귀 결과와 Copley 호환성 표를 남긴다. CSP 확장은 이번 필수 범위에서 제외한다.
+
+## 후속 호환성 검토
+
+다른 Master가 모드 6을 유지하면서 직전 B4 해제가 모델에 반영되기 전에 Start를 다시 보내는 경우는 RF-029의 보장 범위에서 제외한다. [4단계 시험](../Validation/RF-029/2026-12-21-docker-drive.md)에서는 새 UDP 순번에도 직전 완료값이 남아 조기 종료가 재현됐다. 준비 상태를 확인한 뒤 다시 요청한 경우는 통과했다.
+
+해당 Master를 지원할 때 B4 Low 이후의 준비 확인 조건을 별도 검토한다. DTC의 최신 유효 Statusword 전달 규칙은 유지하며 B15 지연이나 자동 재전송은 추가하지 않는다.
 
 ## 검증 기록
 
 - [변경 전 F-KR FMU 확인 결과](../Validation/RF-029/2026-12-21-homing-baseline.md)에서 직선·회전축 모두 완료 시 B12 누락을 확인했다.
-- [TD-010 검증 결과](../Validation/RF-029/2026-12-21-td-010-homing.md)에서 두 v2 FMU의 최초·재Homing과 PP 복귀를 확인했다. 시험 도구가 직접 모드를 변경했다. TD-061 처리 함수의 판정과 복원은 4단계에서 확인했다. 전체 서버 연동은 5단계에 진행한다.
+- [TD-010 검증 결과](../Validation/RF-029/2026-12-21-td-010-homing.md)에서 두 v2 FMU의 최초·재Homing과 PP 복귀를 확인했다. 시험 도구가 직접 모드를 변경했다. TD-061 처리 함수의 판정과 복원은 4단계에서 확인했다. 5단계에서 Windows 서버의 공개 API와 물리 회선으로 재검증했다.
 - [TD-009 검증 결과](../Validation/RF-029/2026-12-21-td-009-fault-reset.md)에서 직선·회전축의 B7 상승 에지 처리와 Fault 재발 시 유지, 재활성화 후 이전 명령 취소를 확인했다. 두 v2 FMU에 입력명 3개, Homing 및 Fault Reset 수정을 모두 적용했다.
 - [3단계 연동 시험](../Validation/RF-029/2026-12-21-drive-adapter.md)에서 Emulator의 v2 전용 바인딩, DTC 변환, 축별 B7 유지·누락·재시도, 최신 피드백과 Copley 제한 범위를 검증했다.
 - [4단계 Docker 통합 시험](../Validation/RF-029/2026-12-21-docker-drive.md)에서 일반 운전, 중간 상태 누락, 120 ms Start 지연, 180 ms B4 해제 지연 후 PP·PV 복귀와 즉시 재Homing이 통과했다. 별도 시험에서 이전 모드를 Homing으로 직접 지정하고 직전 완료값이 남아 있는 동안 재요청하면 조기 완료가 재현됐다. TD-061의 공개 모드 설정은 Homing을 허용하지 않는다.
+- [5단계 물리 연동 시험](../Validation/RF-029/2026-12-22-physical.md)에서 Windows Motion Server와 F-KR v2 직선 가상축 1대를 전용 EtherCAT 회선으로 연결했다. PP 수락 36건, PV·Jog, Stop·Disable, 재활성화와 Homing 79건의 이전 모드 복원을 확인했다. 진행 중 중복 Home 2건은 서버가 거부했다. 전체 77,624회 중 WKC `-1`이 한 번 발생해 다음 주기에 회복했다. 지연 시험과 기본 조건 재시험에서 반복되지 않았다.
