@@ -138,6 +138,16 @@ int main(int argc,char** argv) {
             }
             if(spec.at("profile")=="cpx-ap-i-ec") {
                 fixed_io[i]=std::make_shared<softesc::FixedIO>(sim,spec);has_io=true;
+                if(m3) {
+                    // Keep CPX profile SDOs local. Only the shared Time Gear OD
+                    // goes to the same asynchronous owner as drive requests.
+                    auto& gateway=cmmt::sdoGateways.at(sim.mailbox.get());
+                    gateway.submit=[local=gateway.submit,&model,i](json message) {
+                        if(message.at("index")!=0x5f00)return local(std::move(message));
+                        message["slave_index"]=i;
+                        return model.submit(std::move(message));
+                    };
+                }
                 mappings.push_back(nullptr);stores.push_back(nullptr);
                 continue;
             }

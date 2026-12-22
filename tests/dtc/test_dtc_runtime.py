@@ -185,7 +185,7 @@ class BatchTests(unittest.TestCase):
             env['DEVICE_SIMULATOR_IO_io1_BINDINGS']='1:AI:1=delay.feedback'
             cfg=parse(env,Path(folder))
             link=Link(cfg.interfaces)
-            rt=Runtime(cfg,None,client=link.c)
+            rt=Runtime(cfg,None,client=link.c,target_step=lambda image: image.step)
             self.addCleanup(rt.close)
             link.join()
             link.start()

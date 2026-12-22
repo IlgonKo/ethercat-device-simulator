@@ -1,6 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
+export DTC_BENCHMARK_TOKEN=''
+if [[ $# == 1 && $1 == --benchmark ]]; then
+    DTC_BENCHMARK_TOKEN="$(cat /proc/sys/kernel/random/uuid)"
+elif (( $# )); then
+    echo 'Usage: bash scripts/docker/dtc/start.sh [--benchmark]' >&2
+    exit 2
+fi
 if [[ ! -f dtc/.env ]]; then
     echo 'Create dtc/.env from dtc/.env.example and verify the dedicated NIC.' >&2
     exit 1

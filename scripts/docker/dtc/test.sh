@@ -24,7 +24,7 @@ common=(--init --pull never --read-only --cap-drop ALL --security-opt no-new-pri
 dtc="$(docker run -d "${common[@]}" --network none --tmpfs /tmp:mode=1777,nosuid,nodev \
     --tmpfs /state:mode=0700,nosuid,nodev \
     --mount "type=bind,source=$work/test.env,target=/config/dtc.env,readonly" \
-    dtc-device-profile-runtime:m3 --offline)"
+    "${DTC_TEST_IMAGE:-dtc-device-profile-runtime:m3}" --offline)"
 wait_dtc_log() {
     local pattern="$1" total="${2:-1}" matches
     for ((i=0;i<100;i++)); do
@@ -41,7 +41,7 @@ start_test_emulator() {
         mounts+=(--mount "type=bind,source=$ROOT/$path,target=/opt/emulator/$path,readonly")
     done
     emulator="$(docker run -d "${common[@]}" --network "container:$dtc" \
-        --tmpfs /tmp:exec,nosuid,nodev,mode=1777 "${mounts[@]}" dtc-fmu-runtime-emulator:dev)"
+        --tmpfs /tmp:exec,nosuid,nodev,mode=1777 "${mounts[@]}" "${DTC_TEST_EMULATOR_IMAGE:-dtc-fmu-runtime-emulator:dev}")"
 }
 stop_test_emulator() {
     docker stop -t 8 "$emulator" >/dev/null
@@ -53,16 +53,21 @@ wait_dtc_log 'simulator-timing'
 start_test_emulator
 wait_dtc_log 'state="ACTIVE"'
 wait_dtc_log 'DTC snapshot' 4
+wait_dtc_log 'status="RUNNING"'
 docker logs "$emulator" 2>&1 | grep '5 instances'
 stop_test_emulator
 wait_dtc_log 'reason="WATCHDOG"'
+# One session now logs ACTIVE multiple times as simulation status changes.
+previous="$(docker logs "$dtc" 2>&1 | grep -Fc 'state="ACTIVE"')"
 start_test_emulator
-wait_dtc_log 'state="ACTIVE"' 2
+wait_dtc_log 'state="ACTIVE"' "$((previous + 1))"
 sleep .7
+# The second session may exchange images but cannot silently resume.
+test "$(docker logs "$dtc" 2>&1 | grep -Fc 'status="RUNNING"')" = 1
 stop_test_emulator
 docker stop -t 12 "$dtc" >/dev/null
 docker logs "$dtc" 2>&1 | grep -E 'External model link|DTC snapshot|DTC stopped'
 test "$(docker inspect -f '{{.State.ExitCode}}' "$dtc")" = 0
 docker logs "$dtc" 2>&1 | grep 'DTC stopped' | grep -q 'profile_exit=0.*slave_exit=0'
-if docker logs "$dtc" 2>&1 | grep -E 'Traceback|Runtime exited|status="RUNNING"'; then exit 1; fi
+if docker logs "$dtc" 2>&1 | grep -E 'Traceback|Runtime exited'; then exit 1; fi
 echo 'DTC Docker loopback passed'

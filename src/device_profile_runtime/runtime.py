@@ -7,16 +7,22 @@ from functional_model.diagnostics.fault import Diagnostic
 from .communication import Client, DRIVE, Status
 from functional_model.remote_io.station import Station
 from .devices import Devices
+from .simulation_time.manager import TimeManager
+from .simulation_time.storage import BenchmarkStore
 from .projection import Drive, IO, StationImage
 
 
 class Runtime(Devices):
-    def __init__(self, config, store, *, client=None, target_step=None, clock_ns=monotonic_ns):
+    def __init__(self, config, store, *, client=None, target_step=None, clock_ns=monotonic_ns, benchmark=False):
         self.client = None
         self.clock_ns = clock_ns
-        self.target_step = target_step or (lambda latest: latest.step)
+        self.target_step = target_step
         super().__init__(config, store)
         try:
+            # Only explicit test drivers take over START and target generation.
+            if config.interfaces and target_step is None:
+                self.time = TimeManager(BenchmarkStore(store.root if store else config.state, config),
+                                        manual=benchmark)
             self.profiles = [StationImage(d) if isinstance(d, Station) else Drive(d)
                              for d in self.devices]
             self.drives = {p.axis.device['id']:p for p in self.profiles if isinstance(p, Drive)}
@@ -24,7 +30,7 @@ class Runtime(Devices):
             self.session = None
             self.request_id = self.sent = self.discarded = 0
             self.state = self.published = self.last_session = None
-            self.comm_fault = False
+            self.comm_fault = self.model_fault = False
             self.reset_generation = None
             self.diagnostics = []
             if config.interfaces:
@@ -39,6 +45,8 @@ class Runtime(Devices):
     def close(self):
         if self.client:
             self.client.close()
+        if self.time:
+            self.time.close()
         super().close()
 
     def dispatch(self, request):
@@ -68,7 +76,7 @@ class Runtime(Devices):
         if log.on('DEVICE'):
             for drive in self.drives.values():
                 drive.axis.log_snapshot(drive.active, int(drive.od.read(0x6041)),
-                                        self.published is not None and not self.comm_fault)
+                                        self.published is not None and not self.blocked)
         return dict(session=self.session, request_id=self.request_id,
                     devices=[dict(slave_index=i,values=p.feedback())
                              for i,p in enumerate(self.profiles)])
@@ -89,28 +97,47 @@ class Runtime(Devices):
 
     def _exchange(self):
         c = self.client
-        # Freeze one immutable output only. No request/reply wait, local step
-        # loop or time advance. RF-031 supplies the simulation target later.
+        # Snapshot one image. Never wait here for an external model step.
         rows = [self.drives[name].inputs() if code == DRIVE
                 else self.io.inputs(name) for name,code in self.config.interfaces]
         with c.lock:
             c.tick()
-            image = None
+            image = prepared = None
+            if self.last_session and self.last_session != c.session:
+                self._fault(c.fault or 'SESSION_LOST')
+                self.last_session = None
             if c.state == 'ACTIVE':
-                # Only the B7 hold depends on the active session. Keep OD
-                # conversion outside the receiver lock and use one clock sample.
+                # The shared clock and B7 use the same real-time observation.
                 generation = (c.session, c.latest.simulation_id)
                 if self.reset_generation != generation:
                     for drive in self.drives.values():
                         drive.reset.clear()
                     self.reset_generation = generation
-                eligible = (c.clock_enabled and not self.comm_fault and not c.latest.error
+                now = self.clock_ns() if self.time else None
+                if self.time:
+                    # Validate the complete generation before accepting either a
+                    # benchmark's initial image or a new completed-step counter.
+                    if ((c.prepared or c.clock_enabled) and not self.blocked
+                            and (c.session, c.latest.sequence) != self.published):
+                        try:
+                            prepared = self._feedback(c.latest, c.clock_enabled)
+                        except (ValueError, OverflowError, struct.error):
+                            self.time.fail('INVALID_MODEL_IMAGE')
+                    target = self.time.update(c, now)
+                    if self.time.failure and not self.blocked:
+                        self._fault(self.time.failure, model=True)
+                else:
+                    target = self.target_step(c.latest)
+                eligible = (c.clock_enabled and not self.blocked and not c.latest.error
                             and self.last_session in (None, c.session))
-                now_ns = self.clock_ns() if eligible else None
+                now_ns = (now if self.time else self.clock_ns()) if eligible else None
                 for i, (name, code) in enumerate(self.config.interfaces):
                     if code == DRIVE:
                         rows[i] = self.drives[name].with_fault_reset(rows[i], now_ns)
-                image = c.cycle(rows, self.target_step(c.latest))
+                errors = c.stats['send_errors']
+                image = c.cycle(rows, None if self.blocked else target)
+                if image and self.time and not self.blocked and c.clock_enabled and c.stats['send_errors'] == errors:
+                    self.time.sent(self.clock_ns(), target)
             state = (c.state, c.session, c.fault, image.status if image else None)
             running = c.clock_enabled
             wd = c.wd
@@ -126,28 +153,23 @@ class Runtime(Devices):
         self.last_session = image.session
         self.sent += 1
         if self.sent == 1 or log.due('DEBUG','snapshot'):
+            metrics = {}
+            if self.time:
+                metrics.update(target=self.time.clock.target, applied=self.time.clock.applied,
+                               achieved=self.time.performance.achieved,
+                               execution_window_us=self.time.performance.cost_us)
             log.emit('DEBUG','Cycle','DTC snapshot',request=self.request_id,
-                     images=self.sent,wd=wd,step=image.step,discarded=self.discarded)
+                     images=self.sent,wd=wd,step=image.step,discarded=self.discarded, **metrics)
         if image.status == Status.FAULT or image.error:
-            self._fault(f'EXTERNAL_FAULT_{image.error}')
+            self._fault(f'EXTERNAL_FAULT_{image.error}', model=True)
+            return
+        if self.blocked or (self.time and self.time.phase not in ('ready', 'start', 'running')):
             return
         token = (image.session,image.sequence)
         if token == self.published:
             return
         try:
-            axes, channels = [], []
-            for (name,code),row in zip(self.config.interfaces,image.rows,strict=True):
-                if code == DRIVE:
-                    drive = self.drives[name]
-                    updates = drive.prepare_feedback(row)
-                    sw = updates[0x6041,0]
-                    if self.comm_fault:
-                        updates[0x6041,0] = (sw & ~0x146F) | 8
-                    elif not running and not sw & 8:
-                        updates[0x6041,0] = (sw & ~0x146F) | 0x40
-                    axes.append((drive,updates))
-                else:
-                    channels.extend(self.io.prepare_feedback(name,code,row))
+            axes, channels = prepared or self._feedback(image, running)
         except (ValueError, OverflowError, struct.error) as exc:
             self.discarded += 1
             log.emit('SYSTEM','Diagnostic','Invalid external feedback','WARN',reason=str(exc))
@@ -158,15 +180,37 @@ class Runtime(Devices):
             station.tx[key] = value
         self.published = token
 
-    def _fault(self, reason):
+    def _feedback(self, image, running):
+        axes, channels = [], []
+        for (name,code),row in zip(self.config.interfaces,image.rows,strict=True):
+            if code == DRIVE:
+                drive = self.drives[name]
+                updates = drive.prepare_feedback(row)
+                sw = updates[0x6041,0]
+                if not running and not sw & 8:
+                    updates[0x6041,0] = (sw & ~0x146F) | 0x40
+                axes.append((drive,updates))
+            else:
+                channels.extend(self.io.prepare_feedback(name,code,row))
+        return axes, channels
+
+    @property
+    def blocked(self):
+        return self.comm_fault or self.model_fault
+
+    def _fault(self, reason, *, model=False):
         # RF-032 owns the subsequent recovery handshake. Reconnection alone
         # must never clear a communication fault or replay a stored reset.
-        if self.comm_fault:
+        if self.blocked:
             return
-        self.comm_fault = True
+        self.model_fault = model
+        self.comm_fault = not model
+        if self.time:
+            self.time.fail(reason)
         for drive in self.drives.values():
             drive.reset.clear()
             drive.publish({(0x6041,0):(int(drive.od.read(0x6041)) & ~0x146F) | 8})
         self.diagnostics.append(Diagnostic(
-            'EXTERNAL_MODEL_UNAVAILABLE', 0, reason, source_type='model_host',
+            'MODEL_EXECUTION_FAULT' if model else 'EXTERNAL_MODEL_UNAVAILABLE',
+            0, reason, source_type='model_host',
             context=dict(feedback_valid=False, devices=[d['id'] for d in self.config.devices])))

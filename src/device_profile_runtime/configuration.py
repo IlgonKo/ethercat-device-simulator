@@ -23,6 +23,7 @@ class Configuration:
     peer: tuple
     transport: dict
     timeout_ms: int
+    backend: str = "emulator"
 
 
 def load(path):
@@ -44,6 +45,9 @@ def parse(env, base):
         return int(raw)
 
     settings(env)
+    backend = value('MODEL_BACKEND', 'emulator')
+    if backend not in ('emulator', 'omniverse'):
+        raise ValueError('DEVICE_SIMULATOR_MODEL_BACKEND must be emulator or omniverse')
     nic = env.get('KICKCAT_INTERFACE', '')
     if nic.startswith('-') or not re.fullmatch(r'[A-Za-z0-9_.:-]{1,15}', nic):
         raise ValueError('Invalid KICKCAT_INTERFACE')
@@ -97,4 +101,4 @@ def parse(env, base):
         dict(initial_ms=number('MODEL_INITIAL_TIMEOUT_MS', 5000),
              watchdog_ms=number('MODEL_WATCHDOG_MS', 500),
              retry_ms=number('MODEL_RETRY_INTERVAL_MS', 1000)),
-        number('MODEL_TIMEOUT_MS', 100, low=10, high=5000))
+        number('MODEL_TIMEOUT_MS', 100, low=10, high=5000), backend)

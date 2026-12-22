@@ -83,6 +83,16 @@ bash scripts/docker/dtc/test-io.sh
 
 The test uses isolated containers, a socket-based EtherCAT master and the real FMUs. It supplies the cumulative target Step and checks both crossed analog channels after each 2 ms of model time. See the [validation report](../Doc/Validation/RF-030/2026-12-22-remote-io.md).
 
+## Shared simulation time
+
+Use the [mixed DTC configuration](time-gear.env.example) with the [matching emulator layout](../emulator/time-gear.json) for the [RF-031 test](../Doc/Validation/RF-031/2026-12-22-time-gear.md). Rebuild both images from the same branch if a preset is rejected. Run the isolated test from the repository root with `bash scripts/docker/dtc/test-time.sh`. The script creates disposable images and uses no physical NIC.
+
+DTC benchmarks a new configuration for 1,000 shared steps, initializes the models and verifies zero operating counters. On ordinary startup, it requests START at 1x if supported. Both START completion and RUNNING feedback are required. A limit below 1x leaves the clock at READY until a supported ratio is requested. A limit below 0.1x blocks operation.
+
+Use the shared SDO `0x5F00` on any virtual drive or CPX in this DTC. Write a UINT32 to subindex 1 in increments of 10. Values 50, 100 and 200 request 0.5x, 1x and 2x. Read applied, maximum and achieved ratios from subindices 2, 3 and 4. Check subindex 5 (UINT16) for status 0 NOT_READY, 1 BENCHMARKING, 2 READY, 3 APPLYING, 4 RUNNING or 5 FAULT. A successful write confirms acceptance. Wait for RUNNING and the expected applied ratio. EtherCAT, watchdogs and the B7 hold keep real time.
+
+Set `DEVICE_SIMULATOR_MODEL_BACKEND` to `emulator` (default) or `omniverse`. Each has a separate record under `simulation_time/` in the DTC state directory. Ordinary startup reuses a matching result and resets the requested ratio to 1x. For an FMU or PC replacement under the same names, use `bash scripts/docker/dtc/start.sh --benchmark` in the physical lab. This recreates the DTC container. It runs one measurement and stays READY. Use a subsequent ordinary startup for operation.
+
 ## Current boundary
 
-The M3 image exchanges I/O and drive data with the external endpoint. It keeps the latest completed Step as its target. Only the automated peer tests explicitly initialize and start a simulated run and advance targets. The product simulation clock follows in RF-031. A watchdog fault remains latched on the virtual drives across reconnects. Full recovery follows in RF-032. See the [automated tests](../Doc/Validation/RF-028/2026-12-21-runtime.md) and [physical EtherCAT results](../Doc/Validation/RF-028/2026-12-21-physical.md) for scope and measurements.
+DTC advances a shared 2 ms clock and sends cumulative targets over UDP. A target still outstanding after 100 ms raises a warning. Continuous lag for one second latches a model execution fault. An explicit external fault triggers it immediately. Watchdog expiry is tracked separately. A fault freezes time progression across all virtual devices. Reconnection does not clear the fault. Full recovery follows in RF-032. See the [automated tests](../Doc/Validation/RF-028/2026-12-21-runtime.md) and [physical EtherCAT results](../Doc/Validation/RF-028/2026-12-21-physical.md) for scope and measurements.

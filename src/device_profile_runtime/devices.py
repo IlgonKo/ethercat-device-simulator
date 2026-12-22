@@ -1,5 +1,6 @@
 """Profile-only devices and local services available before external startup."""
 from pathlib import Path
+from .simulation_time import time_gear_od
 import json
 
 from device_descriptions.cmmt_as.description import CmmtAsDescription
@@ -26,6 +27,7 @@ class Devices:
 
     def __init__(self, config, store):
         self.config = config
+        self.time = None
         self.devices = []
         missing = []
         try:
@@ -52,8 +54,13 @@ class Devices:
             device.close()
 
     def describe(self):
+        devices = []
+        for d in self.devices:
+            contract = d.describe()
+            contract['entries'].extend(time_gear_od.entries())
+            devices.append(dict(device=d.device, contract=contract))
         return dict(protocol=2, runtime='dtc', ipc_period_us=self.config.ipc_us,
-                    devices=[dict(device=d.device, contract=d.describe()) for d in self.devices])
+                    devices=devices)
 
     def generate(self, folder):
         folder = Path(folder).resolve()
@@ -75,4 +82,6 @@ class Devices:
         i = request.get('slave_index')
         if type(i) is not int or not 0 <= i < len(self.devices):
             raise ValueError('Invalid slave_index')
+        if request['index'] == time_gear_od.INDEX:
+            return time_gear_od.dispatch(self.time, request)
         return self.devices[i].dispatch(request)

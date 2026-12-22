@@ -147,7 +147,8 @@ class ProjectionTests(unittest.TestCase):
         self.link.r.fail(self.link.r.session, 42)
         self.link.to_c()
         self.assertIn('devices', self.rt.dispatch(self.snapshot(item, item)))
-        self.assertTrue(self.rt.comm_fault)
+        self.assertTrue(self.rt.model_fault)
+        self.assertFalse(self.rt.comm_fault)
         self.assertEqual(len(self.rt.diagnostics), 1)
         self.assertEqual([s.tx for s in self.rt.profiles], saved)
 

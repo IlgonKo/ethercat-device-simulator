@@ -126,11 +126,13 @@ class Client(Endpoint):
 
     @locked
     def cycle(self, rows, target_step=0):
-        """Send latest input without waiting. Return last coherent feedback or None."""
+        """Send without waiting. A None target holds the last issued target on fault."""
         self.tick()
         if self.state != "ACTIVE":
             return None
         if self.clock_enabled:
+            if target_step is None:
+                target_step = self._last_target
             if target_step < self._last_target:
                 raise ValueError("target must not regress")
             step = target_step

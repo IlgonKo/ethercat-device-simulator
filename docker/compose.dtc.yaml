@@ -9,6 +9,8 @@ services:
       context: .
       dockerfile: docker/Dtc.Dockerfile
       network: none
+    environment:
+      DTC_BENCHMARK_TOKEN: "${DTC_BENCHMARK_TOKEN:-}"
     init: true
     restart: "no"
     read_only: true

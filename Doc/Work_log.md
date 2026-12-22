@@ -1714,3 +1714,9 @@ Halt bit8 거부 예외 제거, FMU 전달 시에만 bit8 마스킹. OD 원본 �
 - [RF-030](RF/RF-030-remote-io-common-adapter.md) 1~4단계를 `934ef16`으로 푸시하고 [5단계 시험](Validation/RF-030/2026-12-22-physical.md)을 진행했다. Windows Motion Server가 최소 1축을 요구해 정지 상태의 가상축 1개와 CPX 2대를 시험 회선에 구성했다.
 - Windows IO Control Panel의 Apply 버튼을 자동으로 조작해 실린더별 21회 왕복을 확인했다. 같은 연결에서 AO 16건을 쓰고 교차 연결된 AI의 일치를 확인했다. 서버 수신 26,499주기의 WKC는 모두 9/9였다. 모델 지연은 16 ms이고 Windows PDO에서 관찰한 변화 간격은 19.618~27.905 ms였다.
 - 출력 초기화와 조작권 반납 후 시험 서버 및 컨테이너를 종료했다. 제품용 시계는 RF-031에서 다룬다.
+
+## 2026-12-22 — RF-031 Simulation Time Manager 1~4단계
+
+- [RF-031](RF/RF-031-simulation-time-manager.md)에 구현 계획을 반영하고 Device Profile Runtime에 공통 시계, 시작 시 Benchmark 및 실행부별 결과 저장, 가상축과 CPX의 공통 SDO `0x5F00`, 성능 감시를 구현했다.
+- [검증 보고서](Validation/RF-031/2026-12-22-time-gear.md)에 자동 시험 144건, FMU 5개를 사용한 Docker 통합 3회와 RF-029·030 회귀 결과를 기록했다. 최초 측정 상한은 3.6~6.2배였다. 0.5·1·2배로 각각 운전하고 PP 중 배율 변경과 지연 장애를 확인했다.
+- 운영 회선·컨테이너는 유지했다. 5단계 Windows Motion Server 물리 시험이 남아 RF-031은 진행 중이다. 공통 장애 후 명시적 복구는 RF-032에서 다룬다.
