@@ -41,7 +41,7 @@ Device Twin Coupler(DTC)와 외부 실행부가 같은 바이너리 계약으로
 
 | 메시지 | 필드 | 타입 | 바이트 | 의미 |
 | --- | --- | --- | ---: | --- |
-| `MODEL_INPUTS` | `target_step` | UInt64 | 8 | DTC가 계산한 누적 목표 Step |
+| `MODEL_INPUTS` | `target_step` | UInt64 | 8 | DTC가 계산한 누적 목표 Step. 지속 지연 시 미처리 목표 취소는 [RF-032](RF-032-external-model-fault-recovery.md)를 따른다. |
 | `MODEL_OUTPUTS` | `completed_step` | UInt64 | 8 | 마지막으로 전체 계산을 완료한 Step |
 | `MODEL_OUTPUTS` | `execution_time_us` | UInt64 | 8 | 대기 시간을 제외한 누적 실행 시간 |
 | `MODEL_OUTPUTS` | `simulation_id` | UInt64 | 8 | 모델 실행 환경의 식별자 |
@@ -49,7 +49,7 @@ Device Twin Coupler(DTC)와 외부 실행부가 같은 바이너리 계약으로
 | `MODEL_OUTPUTS` | `simulation_error_code` | UInt16 | 2 | 공통 실행 장애의 원인 코드 |
 
 - DTC가 관리하는 `session_id`와 실행부가 관리하는 `simulation_id`의 수명은 독립적이다. 단순 재연결 시 실행 환경 ID를 유지하고 모델 재생성·구성 변경 시 갱신한다.
-- 세션의 READY는 첫 출력 대기, 시뮬레이션의 READY는 운전 초기화 완료를 뜻한다. 후자는 운전 재개를 허가하지 않는다.
+- 세션의 READY는 첫 출력 대기, 시뮬레이션의 READY는 운전 초기화 또는 [RF-032](RF-032-external-model-fault-recovery.md)의 유지 모델 검증을 마치고 START를 기다리는 상태다. 후자는 운전 재개를 허가하지 않는다.
 - WD가 진행 중이어도 실행부가 공통 Step 실패를 보고할 수 있다. 이때 마지막으로 일관된 전체 출력을 유지하고 상태와 원인 코드를 전달한다. 계산 지연만으로 실행 실패 코드를 합성하지 않는다.
 
 ## Benchmark 제어 — 합의
@@ -84,7 +84,7 @@ Benchmark, 운전 초기화와 시뮬레이션 실행 개시는 같은 UDP 경�
 | `command` | 명령 | 실행부 동작 |
 | --- | --- | --- |
 | `0x0001` | `BENCHMARK` | 운전 전 별도 측정으로 진입하고 측정 중 `BENCHMARKING`을 보고한다. 완료 응답으로 결과를 반환한다. |
-| `0x0002` | `INITIALIZE` | 운전 초기 조건을 복원한다. 초기화 중 `INITIALIZING`, 성공 후 `READY`를 보고한다. |
+| `0x0002` | `INITIALIZE` | 운전 초기 조건을 복원한다. RF-032의 명시적 재초기화를 위해 `FAULT`에서도 이 명령을 허용한다. 초기화 중 `INITIALIZING`, 성공 후 `READY`를 보고한다. |
 | `0x0003` | `START` | `READY`에서만 새 실행 요청을 수락하고 `RUNNING`으로 전이한다. `FAULT`에서는 거부한다. |
 
 위 코드는 제어 페이로드의 `command` 값이다. 공통 헤더의 `message_type`은 기존 7종을 유지한다. `START`는 시뮬레이션 계산을 허용한다. 개별 가상축의 Fault Reset, Servo Enable 또는 이동 명령은 기존 CiA 402 절차를 따른다.

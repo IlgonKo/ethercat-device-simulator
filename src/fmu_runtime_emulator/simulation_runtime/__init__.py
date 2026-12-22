@@ -5,6 +5,7 @@ import secrets
 from time import perf_counter_ns
 
 from ..wrappers import create
+from ..communication.wire import DRIVE
 
 
 class Cancelled(Exception):
@@ -104,6 +105,19 @@ class Simulation:
             inputs = tuple(m.benchmark(tick, out) for m, out in zip(models, outputs))
             outputs = self._calculate(inputs)
         return max(1, (perf_counter_ns() - start) // 1000)
+
+    def cancel_motion(self):
+        """Fence the whole committed generation. A partial step needs rebuild."""
+        if self.failed or self.interrupted or self.trial:
+            raise RuntimeError("inconsistent model state")
+        for name in self.names:
+            model = self.models[name]
+            drive = self.specs[name].interface == DRIVE
+            current = model.guarded_output() if drive else model.output()
+            if self._check(current) != self.outputs[name]:
+                raise RuntimeError(f"{name}: inconsistent model output")
+            if drive:
+                model.cancel_motion()
 
     def initialize(self):
         # A reconnect alone never calls this. Explicit initialization restores

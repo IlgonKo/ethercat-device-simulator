@@ -38,6 +38,7 @@ class Client(Endpoint):
         self._tx = self._gate = 0
         self._first_sent = False
         self._last_target = 0
+        self._withdraw_target = None
 
     @locked
     def connect(self, peer):
@@ -125,12 +126,18 @@ class Client(Endpoint):
         self._confirm()
 
     @locked
-    def cycle(self, rows, target_step=0):
-        """Send without waiting. A None target holds the last issued target on fault."""
+    def cycle(self, rows, target_step=0, *, withdraw=False):
+        """Send the target, hold it with None, or withdraw pending work on failure."""
         self.tick()
         if self.state != "ACTIVE":
             return None
-        if self.clock_enabled:
+        if withdraw:
+            # Retract the unexecuted target only while recovery is latched.
+            # Do not wait for an ack or repeat a control command.
+            if self._withdraw_target is None:
+                self._withdraw_target = self.latest.step
+            step = self._withdraw_target
+        elif self.clock_enabled:
             if target_step is None:
                 target_step = self._last_target
             if target_step < self._last_target:
@@ -139,7 +146,7 @@ class Client(Endpoint):
         else:
             step = self.latest.step
         payload = self.inputs.pack((step,), rows)
-        if self.clock_enabled:
+        if self.clock_enabled and not withdraw:
             self._last_target = step
         self.wd = (self.wd + 1) & 0xffff
         if not self._first_sent:
@@ -147,6 +154,18 @@ class Client(Endpoint):
             self.deadline = self.clock() + self.watchdog_ms
         self._emit(Kind.MODEL_INPUTS, payload, len(rows), self.wd)
         return self.latest
+
+    @property
+    def awaiting_feedback(self):
+        return bool(self._gate)
+
+    @locked
+    def confirm_retained(self, image):
+        """The caller has verified the generation, complete image and clock."""
+        if (self.state != "ACTIVE" or self.latest is not image or self.pending
+                or self._gate or image.status != Status.READY or image.error):
+            raise RuntimeError("retained model is not ready")
+        self.prepared = True
 
     @locked
     def request(self, command, *, steps=0):
@@ -209,6 +228,7 @@ class Client(Endpoint):
             self.prepared = True
             self._gate = 0
         elif self.reply.command == Command.START and status == Status.RUNNING:
+            self._withdraw_target = None
             self._last_target = self.latest.step
             self.clock_enabled = True
             self._gate = 0

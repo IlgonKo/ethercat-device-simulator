@@ -36,6 +36,7 @@ class Runtime(Endpoint):
         self.inputs = self.outputs = self.peer = None
         self.job = self._output_rows = None
         self._started = self._high_tx = 0
+        self.withdrawn = False
         self._history = OrderedDict()
         self._claimed = None
 
@@ -114,7 +115,13 @@ class Runtime(Endpoint):
         self.last_seq = f.sequence
         self.wd = (f.wd + 1) & 0xffff
         if self.status == Status.RUNNING and not self.error:
-            self.latest = Image(f.session, f.sequence, f.wd, rows, step)
+            # Newer images may withdraw outstanding work on a sustained lag.
+            # The worker stops at the next common boundary. A late high target
+            # must not restart it while cancellation is pending.
+            if self.latest and step < self.latest.step:
+                self.withdrawn = True
+            if not self.withdrawn:
+                self.latest = Image(f.session, f.sequence, f.wd, rows, step)
 
     def _reply(self, request, result, data=b"", *, remember=True):
         tx, cmd = REQUEST.unpack_from(request)
@@ -161,13 +168,15 @@ class Runtime(Endpoint):
                 return reject(Reason.BAD_ARGUMENT)
         elif extra:
             return reject(Reason.BAD_ARGUMENT)
-        if self.status in (Status.RUNNING, Status.FAULT):
+        if self.status == Status.RUNNING or (
+                self.status == Status.FAULT and command != Command.INITIALIZE):
             return reject(Reason.STATE)
         if command == Command.START and self.status != Status.READY:
             return reject(Reason.STATE)
         self._reply(data, Result.ACCEPTED)
         self.latest = None
         if command == Command.START:
+            self.withdrawn = False
             self._started = f.sequence
             self.status = Status.RUNNING
             self._reply(data, Result.COMPLETED)
@@ -209,11 +218,24 @@ class Runtime(Endpoint):
             rows = tuple(map(tuple, initial_rows))
             self.outputs.pack((0, 0, self.simulation_id, Status.READY, 0), rows)
             self._output_rows = rows
-            self.step = self.elapsed = 0
+            self.step = self.elapsed = self.error = 0
             self.status = Status.READY
             data = b""
         self.job = None
         self._reply(request, result, data)
+        self.cycle()
+        return True
+
+    @locked
+    def retained(self, session):
+        """Called only by the model owner after it has fenced all old motion."""
+        self.tick()
+        if (not session or session != self.session or self.error or self.job
+                or self.status == Status.FAULT or self._output_rows is None):
+            return False
+        self.latest = None
+        self.withdrawn = False
+        self.status = Status.READY
         self.cycle()
         return True
 
@@ -240,6 +262,7 @@ class Runtime(Endpoint):
         if not session or self.session != session or not 0 < error <= 65535:
             return False
         self.latest = None
+        self.withdrawn = False
         if self.job:
             return self.finish(self.job, error=error)
         self.error, self.status = error, Status.FAULT

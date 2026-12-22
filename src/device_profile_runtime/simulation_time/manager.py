@@ -48,6 +48,20 @@ class TimeManager:
             self.phase = 'blocked'
             self.performance.achieved = 0
 
+    def restore(self, image, *, rebuilt):
+        """Resume only from a confirmed START for this exact model and step."""
+        self.generation = image.session, image.simulation_id
+        self.last_step, self.last_us = image.step, image.execution_us
+        ratio = UNITY if rebuilt else self.clock.applied
+        self.clock = SimulationClock()
+        self.clock.target = image.step
+        self.clock.applied = self.requested = ratio
+        self.performance = Performance()
+        self.confirm_step = None
+        self.failure = None
+        self.phase = 'running'
+        self.state = State.APPLYING
+
     def request(self, value):
         if self.state not in (State.READY, State.APPLYING, State.RUNNING):
             raise RuntimeError('Time control unavailable')
@@ -156,5 +170,5 @@ class TimeManager:
             return
         previous = self.performance.history[-1][1] if self.performance.history else 0
         self.performance.sent(now, target)
-        if self.state == State.APPLYING and self.confirm_step is None and target > previous:
+        if self.state == State.APPLYING and self.confirm_step is None and target > max(previous, self.last_step):
             self.confirm_step = target

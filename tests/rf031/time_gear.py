@@ -179,7 +179,12 @@ class Lab(SlaveFixture):
         assert m.failure == 'MODEL_EXECUTION_LAG' and not self.runtime.comm_fault
         frozen = m.clock.target
         HOLD.unlink()
-        self.until(lambda: c.latest.step == frozen)
+        # RF-032 withdraws the unexecuted backlog without clearing the fault.
+        self.until(lambda: c.latest.status.name == 'READY')
+        retained = c.latest.step
+        assert retained < frozen
+        time.sleep(.05)
+        assert c.latest.step == retained and not c.clock_enabled
         assert all(self.read(5, i) == State.FAULT for i in range(3))
         assert all(self.peer.sdo(i, 0x1001, 0) == bytes(1) for i in (1, 2))
         with self.assertRaises(ValueError):

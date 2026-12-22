@@ -13,6 +13,7 @@ class Failure(IntEnum):
     BENCHMARK = 1
     INITIALIZE = 2
     STEP = 3
+    CANCEL = 4
 
 
 class Host:
@@ -27,6 +28,8 @@ class Host:
         self.session = 0
         self.sender = None
         self.failure = None
+        self.retained = False
+        self.ever_running = False
 
     def open(self, address=("127.0.0.1", 0)):
         bound = self.link.open(address)
@@ -46,10 +49,11 @@ class Host:
     def _attach(self, sid, names):
         # A new UDP session never inherits the old target or authorizes motion.
         # The communication endpoint has dropped RUNNING. A retained model
-        # is frozen until explicit initialization and START.
+        # is frozen until the client validates it and explicitly sends START.
         sim, link = self.sim, self.link
         if not sim.failed and (sim.trial or (sim.step and set(sim.names) != set(names))):
             sim.initialize()
+            self.retained = False
         sim.select(names)
         with link.lock:
             if not self._connected(sid):
@@ -57,7 +61,12 @@ class Host:
             link.simulation_id = sim.simulation_id
             link.publish(sid, sim.rows, sim.step, sim.elapsed_us)
             self.session = sid
-            link.cycle()
+            if sim.failed or sim.interrupted:
+                link.fail(sid, Failure.STEP)
+            elif self.retained:
+                link.retained(sid)
+            else:
+                link.cycle()
 
     def _execute(self, job):
         sim, link = self.sim, self.link
@@ -65,7 +74,14 @@ class Host:
             elapsed = sim.benchmark(job.steps, lambda: not self._connected(job.session))
             link.finish(job, elapsed_us=elapsed)
         else:
+            recovering = bool(link.error or sim.failed or sim.interrupted)
+            if link.error:
+                sim.failed = True
             initial = sim.initialize()
+            if recovering:
+                sim.cancel_motion()
+            self.retained = self.ever_running = False
+            self.failure = None
             # Publish generation, zero counters and initial feedback together.
             with link.lock:
                 if self._connected(job.session) and link.job is job:
@@ -77,16 +93,28 @@ class Host:
         with link.lock:
             link.tick()
             sid = link.session
-            if not sid:
-                self.session = 0
-                return False
-            attaching = sid != self.session
+            lost = self.session and sid != self.session
+            attaching = bool(sid and sid != self.session)
+            withdraw = link.withdrawn
             names = tuple(link.outputs.names) if attaching else None
             image = link.latest
             status = link.status
-            job = None if attaching else link.take_job()
+            job = None if not sid or attaching else link.take_job()
         code = Failure.INITIALIZE
         try:
+            if lost or withdraw:
+                if lost:
+                    self.session = 0
+                if (self.ever_running or withdraw) and not (sim.failed or sim.trial or sim.interrupted):
+                    code = Failure.CANCEL
+                    sim.cancel_motion()
+                    self.retained = True
+                self.ever_running = False
+                if withdraw:
+                    link.retained(sid)
+                    return True
+            if not sid:
+                return False
             if attaching:
                 self._attach(sid, names)
                 return True
@@ -100,11 +128,15 @@ class Host:
             if status != Status.RUNNING or image is None or image.session != sid:
                 return False
             code = Failure.STEP
+            self.ever_running = True
+            self.retained = False
             return sim.advance(image.step, image.rows,
                                lambda *args: link.publish(sid, *args))
         except Cancelled:
             return False
         except Exception as exc:
+            if code in (Failure.CANCEL, Failure.STEP, Failure.INITIALIZE):
+                sim.failed = True
             self.failure = (code, str(exc))
             LOG.error("simulation failure %s: %s", code.name, exc)
             if attaching:

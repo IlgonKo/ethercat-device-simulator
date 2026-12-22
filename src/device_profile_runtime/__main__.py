@@ -12,6 +12,8 @@ from functional_model.ipc.server import serve
 from .configuration import parse
 from .devices import Devices, ProfileStore
 from .runtime import Runtime
+from .management import listen
+from contextlib import nullcontext
 
 
 def main():
@@ -38,7 +40,9 @@ def main():
                      instances=config.interfaces,peer=config.peer,ipc_us=config.ipc_us,
                      devices=[d['id'] for d in config.devices])
             timing = PythonTiming(len(config.devices)) if log.on('DEBUG') else None
-            serve(fleet,args.socket,timing)
+            control = nullcontext() if args.validate else listen(fleet, args.socket.with_name('recovery.sock'))
+            with control:
+                serve(fleet,args.socket,timing)
         finally:
             fleet.close()
 

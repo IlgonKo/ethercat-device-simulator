@@ -3,6 +3,7 @@ import math
 import struct
 
 from functional_model.cia402_drive.profile.codec import decode_od_value, encode_od_value
+from functional_model.diagnostics.fault import Diagnostic
 from functional_model.diagnostics.logging import log
 from .communication import CYLINDER, DELAY
 
@@ -80,6 +81,10 @@ class Drive:
         self.sequence = 0
         self.writes = {}
         self.reset = FaultResetPulse()
+        self.reset_required = self.position_pending = False
+        self.unconfirmed_generation = False
+        self.reset_step = None
+        self.drive_fault = None
         self.active = False
 
     def prepare(self, item):
@@ -103,8 +108,22 @@ class Drive:
         if not self.active:
             self.od.write_internal(0x6040,0)
 
-    def with_fault_reset(self, row, now_ns):
-        word = self.reset.apply(row[0], now_ns if self.active else None)
+    def inhibit(self):
+        self.reset.clear()
+        self.reset_required = True
+        self.reset_step = None
+        self.publish({(0x6041, 0): (int(self.od.read(0x6041)) & ~0x146f) | 8})
+
+    def with_fault_reset(self, row, now_ns, step=None):
+        eligible = self.active and not self.position_pending
+        word = self.reset.apply(row[0], now_ns if eligible else None)
+        if self.reset_required:
+            # A freshly created host may have no history of the interrupted
+            # session. Veto Enable until a new reset has actually taken effect.
+            if self.unconfirmed_generation:
+                word &= ~8
+            if self.reset_step is None and word & 128:
+                self.reset_step = step
         return row if word == row[0] else (word, *row[1:])
 
     def inputs(self):
@@ -131,6 +150,26 @@ class Drive:
         for key,value in updates.items():
             encode_od_value(self.od.definition(*key).data_type,value)
         return updates
+
+    def accept(self, updates, step):
+        sw = updates[0x6041, 0]
+        if self.reset_required:
+            if (not self.position_pending and self.reset_step is not None
+                    and step > self.reset_step and sw & 0x6f == 0x40
+                    and updates[0x606C, 0] == 0):
+                self.reset_required = self.unconfirmed_generation = False
+            else:
+                updates[0x6041, 0] = (sw & ~0x146f) | 8
+        if not self.reset_required:
+            if sw & 8 and self.drive_fault is None:
+                self.drive_fault = Diagnostic(
+                    'AXIS_DRIVE_FAULT', self.axis.device['slave_index'],
+                    'External drive reports Fault',
+                    context=dict(feedback_valid=True, name=self.axis.device['id']))
+            elif not sw & 8 and self.drive_fault:
+                self.drive_fault.resolve()
+                self.drive_fault = None
+        self.publish(updates)
 
     def publish(self, updates):
         for (i,s),value in updates.items():

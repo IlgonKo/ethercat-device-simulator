@@ -30,6 +30,61 @@ def pp(word, target=0.0):
 
 
 class Drive(Model):
+    # Cancel at a common boundary without advancing just one FMU. Interlock
+    # before publishing READY. The first step after START must execute Disable.
+    interlock = None
+    last_input = None
+
+    def guarded_output(self):
+        sw, mode, pos, vel = self.output()
+        if self.interlock == "reset":
+            sw = (sw & ~0x146f) | 8
+        return sw, mode, pos, vel
+
+    def cancel_motion(self):
+        if self.last_input is not None:
+            # Stage the native Disable, but never give one FMU a private step.
+            self.apply(DriveInput(*self.last_input)._replace(control_word=0))
+        self.interlock = "disable"
+        self.reset_low = False
+
+    def advance(self, row):
+        self.last_input = row
+        if not self.interlock:
+            return super().advance(row)
+        x = DriveInput(*row)
+        word = x.control_word
+        reset = bool(word & 0x80)
+        if self.interlock in ("disable", "reset"):
+            rising = self.interlock == "reset" and self.reset_low and reset
+            self.reset_low = not reset
+            sw, mode, pos, vel = super().advance(x._replace(control_word=128 if rising else 0))
+            if abs(vel) > 1e-9 or sw & 0x6f not in (0x40, 8):
+                raise RuntimeError(f"{self.spec.name}: motion cancellation not confirmed")
+            self.interlock = "shutdown" if rising and not sw & 8 else "reset"
+            if self.interlock == "reset":
+                sw = (sw & ~0x146f) | 8
+            return sw, mode, pos, vel
+
+        # Never consume a held target during preparation. Require fresh
+        # Shutdown, Switch On, and neutral Enable before passing new commands.
+        command = word & 0x8f
+        if command == 6:
+            self.interlock = "switch"
+        elif command == 7 and self.interlock in ("switch", "enable"):
+            self.interlock = "enable"
+        elif command == 15 and self.interlock == "enable":
+            if (word & 0x30 or (x.mode_request == 3 and x.target_velocity)
+                    or (x.mode_request == 8 and
+                        abs(x.target_position - self.output()[2]) > 1e-9)):
+                command = 7
+            else:
+                self.interlock = None
+        else:
+            command = 0
+            self.interlock = "shutdown"
+        return super().advance(x._replace(control_word=command))
+
     # Exercise the same handshake as a master, independently per axis.
     phase = 0
     direction = 1
