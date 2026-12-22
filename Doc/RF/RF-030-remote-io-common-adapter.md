@@ -1,7 +1,7 @@
 # RF-030 — Modular Remote I/O 공통 어댑터 (Modular Remote I/O Common Adapter)
 
-- 현재 상태: **진행 중**
-- 상태 상세: M3 Phase 2 · 1~4단계 통과 · 5단계 Windows Motion Server 물리 연동 대기 · 2026-12-22
+- 현재 상태: **완료**
+- 상태 상세: M3 Phase 2 · 1~5단계 검증 완료 · Windows Motion Server 및 IO Control Panel 연동 · 2026-12-22
 - 등록일: 2026-12-21
 - 선행 작업: [RF-027](RF-027-fmu-runtime-emulator.md), [RF-028](RF-028-device-profile-runtime.md)
 - 관련 문서: [ADR-012](../Design/ADR-012-external-model-interface.md) · [RF-013](RF-013-virtual-io.md) · [M3 구현 계획](../project-plan.md) · [RF 목록](README.md)
@@ -27,7 +27,7 @@
 | 4 | Docker 자동 통합 시험 | CPX 2대에 실린더 2개와 아날로그 지연 2개를 교차 연결한다. 실제 FMU로 네 가지 DO 조합, 양단 센서, 아날로그 양·음·0, 지연과 OP 전이를 확인한다. |
 | 5 | Windows Motion Server 물리 연동 | 전용 EtherCAT 회선에서 IO Control Panel로 실린더를 조작하고 `system/io/output_write`로 AO를 설정한다. DI·AI와 WKC를 확인한다. |
 
-1~4단계는 자동 시험으로 진행한다. 4단계의 각 station은 슬롯 1에 DI 8점, 2에 DO 8점, 3에 AI 4점·AO 4점을 둔다. 모델 시간 16 ms 지연은 공통 2 ms Step 8회로 판정한다. 5단계는 사용자와 함께 진행한다. 다축·Remote I/O 전체 혼합 검증은 [RF-033](RF-033-m3-ethercat-integration.md)에서 진행한다.
+1~4단계는 자동 시험으로 진행한다. 4단계의 각 station은 슬롯 1에 DI 8점, 2에 DO 8점, 3에 AI 4점·AO 4점을 둔다. 모델 시간 16 ms 지연은 공통 2 ms Step 8회로 판정한다. 5단계는 Windows에서 IO Control Panel의 조작과 상태 확인을 자동화해 진행했다. 다축·Remote I/O 전체 혼합 검증은 [RF-033](RF-033-m3-ethercat-integration.md)에서 진행한다.
 
 ## 필수 모델 입력 검증 — 2026-12-22 방안 B 확정
 
@@ -47,7 +47,7 @@
 
 - [x] 실린더의 DO 한쪽 누락, DI만 연결한 실린더, AI만 연결한 지연 모델은 DTC 기동 전에 거부하고 인스턴스 이름과 누락 신호를 확인한다.
 - [x] 두 station에 분산한 필수 입력, 선택 출력 일부 또는 전체 생략, 모델이 연결되지 않은 일반 CPX 채널은 허용한다. 인스턴스별 누락과 station 간 중복 연결은 거부한다.
-- [ ] Windows Motion Server 및 IO Control Panel로 실린더 전진·후진과 센서를 확인한다. 패널에 없는 AO 조작은 Motion Server의 지원 경로나 자동 시험으로 검증한다.
+- [x] Windows Motion Server 및 IO Control Panel로 실린더 전진·후진과 센서를 확인한다. 패널에 없는 AO 조작은 Motion Server의 지원 경로나 자동 시험으로 검증한다.
 - [x] 실린더 입력 네 조합과 아날로그 음수·0·양수의 전달, 지연 시간을 모델 시간으로 검증한다.
 - [x] 복수 station에서 OP 이탈·복귀를 시험한다. 정상 station 출력과 미연결 채널의 기존 동작에 영향이 없고 모델 오류를 CPX 채널 오류로 합성하지 않는다.
 
@@ -55,4 +55,6 @@
 
 [2026-12-22 — 1~4단계 자동 시험](../Validation/RF-030/2026-12-22-remote-io.md)을 통과했다. [DTC 채널 설정](../../dtc/remote-io.env.example)과 [Emulator 인스턴스 설정](../../emulator/remote-io.json)을 사용해 실린더 2개와 지연 모델 2개를 구동했다. DTC와 Emulator는 격리한 Docker 환경에서 실제 UDP로 통신했고 C++ Slave에는 소켓으로 EtherCAT 프레임을 전달했다. 재시험 명령은 `bash scripts/docker/dtc/test-io.sh`다.
 
-[RF-031](RF-031-simulation-time-manager.md) 적용 전이므로 시험 코드가 초기화·시작 및 누적 목표 Step을 제공했다. 16 ms는 모델 시간이다. Windows Motion Server와 IO Control Panel을 사용한 5단계 실회선 검증 후 완료 여부를 판단한다.
+[RF-031](RF-031-simulation-time-manager.md) 적용 전이므로 시험 코드가 초기화·시작 및 누적 목표 Step을 제공했다. 16 ms는 모델 시간이다. Windows 실회선에서 관측한 지연은 아래 시험에 기록했다.
+
+[2026-12-22 — 5단계 물리 연동 시험](../Validation/RF-030/2026-12-22-physical.md)을 통과했다. Windows Motion Server의 최소 축 수 조건에 맞춰 정지 상태의 가상축 1개를 추가했다. 두 CPX에 연결된 실린더는 각각 21회 왕복했고, 교차 연결된 아날로그 변경 16건이 모두 일치했다. 서버에서 관찰한 26,499주기 모두 WKC 9/9였다.

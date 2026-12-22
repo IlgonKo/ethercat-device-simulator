@@ -1708,3 +1708,9 @@ Halt bit8 거부 예외 제거, FMU 전달 시에만 bit8 마스킹. OD 원본 �
 - [RF-030](RF/RF-030-remote-io-common-adapter.md)에 5단계 구현 계획을 반영했다. DTC는 모든 station의 바인딩을 합산해 필수 입력을 검증하고, 기동할 때 인스턴스별 입력·출력 채널을 연결한다. v1.0의 로컬 실행은 유지했다.
 - [자동 시험](Validation/RF-030/2026-12-22-remote-io.md) 133건과 [Docker 통합 시험](../scripts/docker/dtc/test-io.sh) 3회가 통과했다. CPX 2대, 실린더 2개, 아날로그 지연 모델 2개로 16 ms 지연과 station별 OP 이탈·복귀를 확인했다. 기존 RF-029 4축 Docker 회귀도 통과했다.
 - RF-031 적용 전 시험용 목표 Step을 사용했다. RF-030은 진행 중이며 5단계 Windows Motion Server·IO Control Panel 실회선 시험이 남았다. 운영 컨테이너와 배선은 유지했다.
+
+## 2026-12-22 — RF-030 — 5단계 Windows 물리 연동 및 완료
+
+- [RF-030](RF/RF-030-remote-io-common-adapter.md) 1~4단계를 `934ef16`으로 푸시하고 [5단계 시험](Validation/RF-030/2026-12-22-physical.md)을 진행했다. Windows Motion Server가 최소 1축을 요구해 정지 상태의 가상축 1개와 CPX 2대를 시험 회선에 구성했다.
+- Windows IO Control Panel의 Apply 버튼을 자동으로 조작해 실린더별 21회 왕복을 확인했다. 같은 연결에서 AO 16건을 쓰고 교차 연결된 AI의 일치를 확인했다. 서버 수신 26,499주기의 WKC는 모두 9/9였다. 모델 지연은 16 ms이고 Windows PDO에서 관찰한 변화 간격은 19.618~27.905 ms였다.
+- 출력 초기화와 조작권 반납 후 시험 서버 및 컨테이너를 종료했다. 제품용 시계는 RF-031에서 다룬다.
