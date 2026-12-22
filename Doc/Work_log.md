@@ -1733,3 +1733,10 @@ Halt bit8 거부 예외 제거, FMU 전달 시에만 bit8 마스킹. OD 원본 �
 - [RF-026](RF/RF-026-external-model-communication.md)의 패킷과 제어 명령 3종을 유지하고 실행부 FAULT에서 INITIALIZE를 허용했다. 유지 모델의 READY와 지속 지연 시 미처리 목표 취소 조건을 명시했다.
 - [RF-032](RF/RF-032-external-model-fault-recovery.md)에 구현 계획과 DTC 로컬 복구 절차를 반영했다. 통신 복구와 공통 실행 장애 복구를 구분하고 이전 운전 차단, 모델 재생성 후 축별 위치 수락과 보류를 구현했다.
 - [검증 보고서](Validation/RF-032/2026-12-22-recovery.md)에 자동 시험 155건, Docker 격리 시험 2,739회 PDO 교환과 RF-031 회귀 결과를 기록했다. 5단계 Windows Motion Server 물리 회선 시험이 남아 진행 중이다.
+
+## 2026-12-22 — RF-032 5단계 Windows Motion Server 물리 회선 시험
+
+- Linux의 RF-032 1~4단계를 `e54df23`으로 커밋하고 원격 브랜치에 반영했다. Windows Motion Server `6d68ef6`과 시험 전용 `eno1`을 연결해 [5단계](Validation/RF-032/2026-12-22-physical.md)를 진행했다.
+- PP 이동 중 입력·출력·양방향 단절, 실행부 일시정지, CPU 부하, 강제 종료 후 재기동을 시험했다. 41,440주기 모두 WKC 9/9였으며 축 Fault 중 20,223주기가 포함된다. 첫 CPU 제한 해제 시 할당량이 유지돼 Fault가 재발했다. 시험 절차 수정 후 전 항목을 다시 검증했다.
+- 실행부 출력만 끊었을 때 마지막 관측 위치와 복구 위치가 두 번 모두 1.25 mm 달랐다. 축 Fault를 유지한 채 복구 위치에서 정지했고 새 운전 명령 전에는 이동하지 않았다. 운영 서비스는 유지하고 시험 자원만 정리했다.
+- 2026-12-22 사용자 확인을 거쳐 [RF-032](RF/RF-032-external-model-fault-recovery.md)를 완료했다. 다음 작업은 [RF-033 M3 EtherCAT 시스템 통합 검증](RF/RF-033-m3-ethercat-integration.md)이다.

@@ -1,7 +1,7 @@
 # RF-032 — 외부 모델 장애 처리 및 복구 (External Model Fault & Recovery)
 
-- 현재 상태: **진행 중**
-- 상태 상세: M3 Phase 3 · 1~4단계 구현·격리 시험 통과 · 5단계 물리 회선 시험 대기
+- 현재 상태: **완료**
+- 상태 상세: M3 Phase 3 · 1~5단계 검증 완료 · Windows Motion Server 물리 회선 장애 6종 및 복구 확인 · 2026-12-22
 - 등록일: 2026-12-21
 - 선행 작업: [RF-029](RF-029-cia402-drive-common-adapter.md), [RF-030](RF-030-remote-io-common-adapter.md), [RF-031](RF-031-simulation-time-manager.md)
 - 관련 문서: [ADR-012](../Design/ADR-012-external-model-interface.md) · [ADR-013](../Design/ADR-013-drive-model-interface.md) · [ADR-008](../Design/ADR-008-diagnostic-fault.md) · [M3 구현 계획](../project-plan.md) · [RF 목록](README.md)
@@ -117,8 +117,8 @@ DTC와 외부 실행부가 계속 동작하고 UDP 통신만 단절된 경우, �
 - [x] 통신 복구, 개별 축 복구, 공통 실행 장애의 명시적 복구를 구분한다. 자동 재개 금지, I/O 복구와 OP 이탈의 조합, 지연 패킷 폐기를 검증한다.
 - [x] 유지 모델은 `START`만, 재생성은 `INITIALIZE` 후 `START`를 사용한다. 응답 유실·중복·순서 역전에도 한 번만 복구하고, 실패·거부·이전 세션 응답 또는 `READY` 미확인 시 계산을 재개하지 않는다.
 - [x] 지속 지연 후 명시적 복구로 모델을 유지하는 경우와 계산 예외·재기동으로 모델이 바뀐 경우를 구분한다. 위치 수락·보류, Step·배율, 명시적 `START`와 축별 운전 차단을 확인한다.
-- [ ] 5단계에서 Windows Motion Server와 전용 물리 회선을 연결해 단절·실행부 정지 및 종료·CPU 부하, PDO·SDO·WKC와 복구 후 새 운전 명령을 재검증한다.
+- [x] 5단계에서 Windows Motion Server와 전용 물리 회선을 연결해 단절·실행부 정지 및 종료·CPU 부하, PDO·SDO·WKC와 복구 후 새 운전 명령을 재검증한다.
 
 ## 검증 기록
 
-[2026-12-22 1~4단계 자동·Docker 시험](../Validation/RF-032/2026-12-22-recovery.md)에서 자동 시험 155건과 격리된 Docker의 PDO 교환 2,739회를 확인했다. 5단계 물리 회선 시험은 남아 있다.
+[2026-12-22 1~4단계 자동·Docker 시험](../Validation/RF-032/2026-12-22-recovery.md)에서 자동 시험 155건과 격리된 Docker의 PDO 교환 2,739회를 확인했다. [5단계 Windows Motion Server 물리 회선 시험](../Validation/RF-032/2026-12-22-physical.md)에서 장애 6종과 복구 절차를 확인했다. 41,440주기 모두 WKC 9/9였다.
