@@ -4,9 +4,9 @@
 
 M3부터 제품명은 **Device Twin Coupler(DTC)**다. Soft ESC v1.0의 기존 RF 번호와 릴리즈 이력은 보존한다.
 
-[RF-026](RF-026-external-model-communication.md)~[RF-034](RF-034-omniverse-runtime-integration.md) 9건 중 RF-026~030은 **완료**, [RF-031](RF-031-simulation-time-manager.md)은 **진행 중**, RF-032~034는 예정 상태다. [공통 시계와 배율 제어 1~4단계](../Validation/RF-031/2026-12-22-time-gear.md)를 통과했고 물리 시험을 앞두고 있다. [RF-030 물리 연동 시험](../Validation/RF-030/2026-12-22-physical.md)에서 CPX 2대의 실린더와 아날로그 신호 교환을 검증했다. [RF-029 물리 연동 시험](../Validation/RF-029/2026-12-22-physical.md)에서 Windows Motion Server와 외부 직선 가상축의 운전을 확인했다. [RF-028](RF-028-device-profile-runtime.md)의 [물리 통신 비교](../Validation/RF-028/2026-12-21-physical.md)를 바탕으로 IPC 기본 주기를 2 ms로 확정했다. [M3 구현 계획](../project-plan.md)에서 선행 작업과 검증 순서를 확인한다. 설계 기준은 [ADR-012](../Design/ADR-012-external-model-interface.md)와 [ADR-013](../Design/ADR-013-drive-model-interface.md)이다.
+[RF-026](RF-026-external-model-communication.md)~[RF-034](RF-034-omniverse-runtime-integration.md) 9건 중 RF-026~031은 **완료**, RF-032~034는 예정 상태다. [공통 시계와 배율 제어 1~4단계](../Validation/RF-031/2026-12-22-time-gear.md)와 [5단계 물리 회선 시험](../Validation/RF-031/2026-12-22-physical.md)을 마쳤다. [RF-030 물리 연동 시험](../Validation/RF-030/2026-12-22-physical.md)에서 CPX 2대의 실린더와 아날로그 신호 교환을 검증했다. [RF-029 물리 연동 시험](../Validation/RF-029/2026-12-22-physical.md)에서 Windows Motion Server와 외부 직선 가상축의 운전을 확인했다. [RF-028](RF-028-device-profile-runtime.md)의 [물리 통신 비교](../Validation/RF-028/2026-12-21-physical.md)를 바탕으로 IPC 기본 주기를 2 ms로 확정했다. [M3 구현 계획](../project-plan.md)에서 선행 작업과 검증 순서를 확인한다. 설계 기준은 [ADR-012](../Design/ADR-012-external-model-interface.md)와 [ADR-013](../Design/ADR-013-drive-model-interface.md)이다.
 
-총 35건 중 제품 범위는 **31건(완료 21 / 진행 중 1 / 보류 6 / 예정 3)**이며 외부 구상 이력은 4건이다. M3는 별도 개발 브랜치에서 계획하며 v1.0 유지보수 방침과 기존 보류 항목은 유지한다.
+총 35건 중 제품 범위는 **31건(완료 22 / 진행 중 0 / 보류 6 / 예정 3)**이며 외부 구상 이력은 4건이다. M3는 별도 개발 브랜치에서 계획하며 v1.0 유지보수 방침과 기존 보류 항목은 유지한다.
 
 ## v1.0 유지보수 방침 — 2026-11-26
 
@@ -59,7 +59,7 @@ M3부터 제품명은 **Device Twin Coupler(DTC)**다. Soft ESC v1.0의 기존 R
 | [RF-028](RF-028-device-profile-runtime.md) | M3 · Device Profile Runtime | **완료** |
 | [RF-029](RF-029-cia402-drive-common-adapter.md) | M3 · CiA 402 Drive 공통 어댑터 | **완료** |
 | [RF-030](RF-030-remote-io-common-adapter.md) | M3 · Modular Remote I/O 공통 어댑터 | **완료** |
-| [RF-031](RF-031-simulation-time-manager.md) | M3 · Simulation Time Manager | **진행 중** |
+| [RF-031](RF-031-simulation-time-manager.md) | M3 · Simulation Time Manager | **완료** |
 | [RF-032](RF-032-external-model-fault-recovery.md) | M3 · 외부 모델 장애 처리 및 복구 | **예정** |
 | [RF-033](RF-033-m3-ethercat-integration.md) | M3 · M3 EtherCAT 시스템 통합 검증 | **예정** |
 | [RF-034](RF-034-omniverse-runtime-integration.md) | M3 · Omniverse 실환경 연동 검증 | **예정** |

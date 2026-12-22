@@ -1,7 +1,7 @@
 # RF-031 — Simulation Time Manager
 
-- 현재 상태: **진행 중**
-- 상태 상세: M3 Phase 3 · 1~4단계 구현 및 자동 시험 통과 · 5단계 실회선 시험 대기 · 2026-12-22
+- 현재 상태: **완료**
+- 상태 상세: M3 Phase 3 · 1~5단계 검증 완료 · Windows Motion Server 및 가상축·CPX 물리 회선 연동 · 2026-12-22
 - 등록일: 2026-12-21
 - 선행 작업: [RF-027](RF-027-fmu-runtime-emulator.md), [RF-028](RF-028-device-profile-runtime.md)
 - 관련 문서: [ADR-012](../Design/ADR-012-external-model-interface.md) · [M3 구현 계획](../project-plan.md) · [RF 목록](README.md)
@@ -179,11 +179,14 @@ Device Profile Runtime 프로세스 안의 `src/device_profile_runtime/simulatio
 - [x] 100 ms 경계에서 목표 미달·도달, 송신 건너뜀, 짧은 지연의 반복과 해소를 시험한다. Warning 해제 시 타이머가 초기화되고, 연속 1초 지연에서만 지속적인 성능 미달로 판정한다.
 - [x] WD는 진행되지만 완료 Step이 정체된 경우, 실행부의 명시적 FAULT, 통신 WD 만료를 구분한다. 배율을 바꿔도 EtherCAT 주기와 WD 기준을 유지한다.
 - [x] 공통 실행 장애 시 목표 Step 증가 중단과 가상축·CPX의 공통 Status를 확인한다. PDO·SDO와 WKC가 유지되고, 부하 해소만으로 자동 감속·장애 해제·운전 재개가 발생하지 않는다.
-
-- [ ] 5단계에서 Windows Motion Server와 시험 전용 회선을 연결해 가상축·CPX의 공통 SDO, 배율별 동작과 PDO·WKC를 확인한다.
+- [x] 5단계에서 Windows Motion Server와 시험 전용 회선을 연결해 가상축·CPX의 공통 SDO, 배율별 동작과 PDO·WKC를 확인한다.
 
 Pause·Resume, 단일 Step 조작, 시간 이동·기준점 변경, Checkpoint·Restore 및 독립 저장소 분리는 후속 검토 대상이다.
 
 ## 검증 기록
+
+2026-12-22에 완료 기준 17개를 확인하고 RF-031을 종료했다. 장애 후 모델 상태 확인과 명시적인 운전 복구는 [RF-032](RF-032-external-model-fault-recovery.md)에서 검증한다.
+
+[2026-12-22 5단계 물리 회선 시험](../Validation/RF-031/2026-12-22-physical.md) · Windows Motion Server에서 축과 CPX의 공통 SDO, 0.5·1·2배 운전, PP 도중 변경, 5.9배 상한과 재기동을 확인했다. 정상 운전 8,654주기 및 공통 실행 Fault 상태 6,646주기 모두 WKC 9/9였다. 별도 장애 시험의 부하 주입 전 WKC -1이 1회 있었고 다음 주기에 복귀했다. 동일 시험 7,396주기 재검증에서는 재현되지 않았다.
 
 [2026-12-22 1~4단계 검증 보고서](../Validation/RF-031/2026-12-22-time-gear.md) · 자동 시험 144건, 실제 FMU 5개를 사용한 Docker 통합 3회와 기존 드라이브·I/O 회귀 시험을 통과했다. 0.5·1·2배와 각 회차 상한을 확인했다. 최초 측정 상한은 3.6~6.2배로 회차별 편차가 있었다. 기동 시 측정 결과를 사용하며 운전 중에는 자동으로 변경하지 않는다.

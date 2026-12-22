@@ -6,11 +6,11 @@
 
 M3부터 이 제품명을 사용한다. DTC는 실제 제어 시스템과 외부 동작 모델을 공통 EtherCAT 인터페이스로 연결하고 시뮬레이션 시간 진행을 제어한다. Soft ESC v1.0의 릴리즈 기록 및 기존 실행 명칭은 유지한다.
 
-**RF-026~030 완료 · RF-031 1~4단계 통과 · 5단계 대기 · IPC 기본 주기 2 ms 확정.** [ADR-012](Design/ADR-012-external-model-interface.md)에 따라 DTC는 프로파일별 공통 어댑터로 외부 동작 모델을 EtherCAT에 연결한다. Omniverse에서 FMU와 필요한 Wrapper를 같은 시뮬레이션 시간으로 실행한다. 기존 v1.0의 로컬 실행 검증은 유지한다. M3 전환 이후 로컬 실행 경로의 병행 지원 여부는 미정이다.
+**RF-026~031 완료 · 다음 작업 RF-032 · IPC 기본 주기 2 ms 확정.** [ADR-012](Design/ADR-012-external-model-interface.md)에 따라 DTC는 프로파일별 공통 어댑터로 외부 동작 모델을 EtherCAT에 연결한다. Omniverse에서 FMU와 필요한 Wrapper를 같은 시뮬레이션 시간으로 실행한다. 기존 v1.0의 로컬 실행 검증은 유지한다. M3 전환 이후 로컬 실행 경로의 병행 지원 여부는 미정이다.
 
 ### M3 구현 계획
 
-[RF 목록](RF/README.md)의 제품 항목 31건에는 M3 9건이 포함된다. RF-026~030은 **완료**, RF-031은 **진행 중**, RF-032~034는 예정이다. [독립 UDP 시험](Validation/RF-026/2026-12-21-udp.md)을 통과했다. [RF-027 1~4단계](Validation/RF-027/2026-12-21-emulator.md)와 [5단계 Docker 통합](Validation/RF-027/2026-12-21-docker.md)을 검증했다. [Device Profile Runtime의 1~4단계 시험](Validation/RF-028/2026-12-21-runtime.md)을 통과했다. [5단계 물리 시험](Validation/RF-028/2026-12-21-physical.md)에서 Windows Motion Server와 시험 전용 `eno1`을 직결해 3축·CPX 통신, 외부 실행부 단절·재연결 및 IPC 1·2·4 ms를 비교했다. 실제 경과 시간 기준 IPC 기본 주기를 2 ms로 확정했다. 외부 실행부 측 모듈은 이후 Omniverse로 이식한다. 각 작업의 범위와 합격 기준은 개별 문서에서 관리한다.
+[RF 목록](RF/README.md)의 제품 항목 31건에는 M3 9건이 포함된다. RF-026~031은 **완료**, RF-032~034는 예정이다. [독립 UDP 시험](Validation/RF-026/2026-12-21-udp.md)을 통과했다. [RF-027 1~4단계](Validation/RF-027/2026-12-21-emulator.md)와 [5단계 Docker 통합](Validation/RF-027/2026-12-21-docker.md)을 검증했다. [Device Profile Runtime의 1~4단계 시험](Validation/RF-028/2026-12-21-runtime.md)을 통과했다. [5단계 물리 시험](Validation/RF-028/2026-12-21-physical.md)에서 Windows Motion Server와 시험 전용 `eno1`을 직결해 3축·CPX 통신, 외부 실행부 단절·재연결 및 IPC 1·2·4 ms를 비교했다. 실제 경과 시간 기준 IPC 기본 주기를 2 ms로 확정했다. 외부 실행부 측 모듈은 이후 Omniverse로 이식한다. 각 작업의 범위와 합격 기준은 개별 문서에서 관리한다.
 
 | 단계 | 작업 | 선행 RF | 주요 검증 |
 | --- | --- | --- | --- |
@@ -26,7 +26,7 @@ M3부터 이 제품명을 사용한다. DTC는 실제 제어 시스템과 외부
 
 1. **통신과 시험 환경 구축** — RF-026은 모의 송수신으로 먼저 검증한다. RF-027은 Edge-ubuntu의 별도 컨테이너에서 동작 모델을 실행한다.
 2. **DTC 구조 전환** — RF-027과 RF-028을 완료했다. RF-029의 1~2단계에서 [TD-010 Homing](TD/TD-010-f-kr-homing-statusword.md)과 [TD-009 Fault Reset](TD/TD-009-f-kr-fault-reset-rising-edge.md)을 완료했다. [3단계 연동 시험](Validation/RF-029/2026-12-21-drive-adapter.md)에서 Emulator의 v2 Wrapper와 DTC 공통 어댑터를 검증했다. [4단계 Docker 시험](Validation/RF-029/2026-12-21-docker-drive.md)에서 PP·PV 복귀와 즉시 재Homing을 확인했다. [5단계 Windows 물리 연동](Validation/RF-029/2026-12-22-physical.md)에서 PP·PV·Jog와 Homing 79건을 검증했다. 활성 Homing의 중복 요청은 공개 API에서 거부됐다. 모드 6을 유지하며 B4 해제 반영 전에 재요청하는 다른 Master와의 호환성은 후속 검토로 분리하고 RF-029를 완료했다. [RF-030](RF/RF-030-remote-io-common-adapter.md)의 [1~4단계 자동 시험](Validation/RF-030/2026-12-22-remote-io.md)에서 CPX 2대와 외부 FMU 4개의 신호 교환 및 OP 이탈·복귀를 검증했다. [5단계 물리 시험](Validation/RF-030/2026-12-22-physical.md)에서 Windows Motion Server와 IO Control Panel을 연결해 실린더별 21회 왕복, 아날로그 변경 16건과 26,499주기 WKC 9/9를 확인하고 RF-030을 완료했다.
-3. **시간과 장애 관리** — [RF-031 1~4단계](Validation/RF-031/2026-12-22-time-gear.md)에서 DTC가 목표 Step을 계산해 직선축과 CPX 두 대에 공통 Time Gear를 적용했다. Windows Motion Server와 전용 회선으로 5단계를 검증할 예정이다. RF-032에서 프로파일별 복구와 공통 실행 장애를 함께 검증한다.
+3. **시간과 장애 관리** — [RF-031 1~4단계](Validation/RF-031/2026-12-22-time-gear.md)에서 DTC가 목표 Step을 계산해 직선축과 CPX 두 대에 공통 Time Gear를 적용했다. [5단계 물리 시험](Validation/RF-031/2026-12-22-physical.md)에서 Windows Motion Server를 통해 배율별 운전, 이동 중 변경, 재기동과 연산 지연 장애를 검증하고 RF-031을 완료했다. RF-032에서 프로파일별 복구와 공통 실행 장애를 함께 검증한다.
 4. **시스템 통합 검증** — RF-033의 에뮬레이터 시험과 RF-034의 실제 Omniverse 결과를 분리한다. 대상 환경을 확보하면 RF-034의 FMI 자료형·Wrapper 호환성 시험은 먼저 진행할 수 있다.
 
 #### M3 단계별 검증 목표
