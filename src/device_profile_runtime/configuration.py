@@ -5,7 +5,7 @@ import re
 
 from functional_model.configuration import name, parse_devices, read_env
 from functional_model.diagnostics.logging import settings
-from functional_model.remote_io.configuration import SIGNALS, validate_signal_links
+from functional_model.remote_io.configuration import REQUIRED, SIGNALS, validate_signal_links
 from .communication import CYLINDER, DELAY, DRIVE
 from .communication.wire import Layout
 
@@ -55,6 +55,7 @@ def parse(env, base):
     devices = tuple(sorted(parse_devices(env, external=True),
                            key=lambda d: d['slave_index']))
     ids, axes, interfaces, station_keys = set(), [], {}, set()
+    linked = set()
     for index, device in enumerate(devices):
         identifier = device['id']
         name(identifier, 'device name')
@@ -75,10 +76,17 @@ def parse(env, base):
             matches = [kind for kind, signals in SIGNALS.items() if binding['signal'] in signals]
             if len(matches) != 1 or interfaces.setdefault(key, matches[0]) != matches[0]:
                 raise ValueError(f'Inconsistent I/O interface: {key}')
+            linked.add((key, binding['signal']))
     unknown = {k for k in env if k.startswith(PREFIX + 'IO_')} - station_keys
     if unknown:
         raise ValueError(f'Unknown station keys: {sorted(unknown)}')
     validate_signal_links(devices, interfaces)
+    # Only M3 requires full inputs at startup. A second station may provide
+    # the other half of a cylinder, so check the entire bus together.
+    missing = sorted(f'{instance}.{signal}' for instance, kind in interfaces.items()
+                     for signal in REQUIRED[kind] if (instance, signal) not in linked)
+    if missing:
+        raise ValueError('Missing required I/O bindings: ' + ', '.join(missing))
     models = tuple(axes + [(key, IO_TYPES[kind]) for key, kind in interfaces.items()])
     if models:
         for outputs in (False, True):

@@ -181,21 +181,31 @@ class StationImage:
 
 
 class IO:
-    def __init__(self, profiles):
-        self.links = {signal:(p,key) for p in profiles if isinstance(p,StationImage)
-                      for signal,key in p.links.items()}
+    """Resolve CPX channels in model signal order once, across all stations."""
 
-    def inputs(self, name, code):
-        def value(signal):
-            ref = self.links.get((name,signal))
-            return ref[0].values.get(ref[1],0) if ref else 0
-        return tuple(value(s) for s in SIGNAL_ORDER[code][0])
+    def __init__(self, profiles, interfaces):
+        links = {signal: (p, key) for p in profiles if isinstance(p, StationImage)
+                 for signal, key in p.links.items()}
+        self.sources = {}
+        self.targets = {}
+        for name, code in interfaces:
+            if code not in SIGNAL_ORDER:
+                continue
+            inputs, outputs = SIGNAL_ORDER[code]
+            self.sources[name] = tuple(links[name, s] for s in inputs)
+            self.targets[name] = tuple(links.get((name, s)) for s in outputs)
+
+    def inputs(self, name):
+        # Only an inactive station substitutes OFF/0. All inputs exist and
+        # an active station's snapshot has already passed completeness checks.
+        return tuple(station.values[key] if station.active else 0
+                     for station, key in self.sources[name])
 
     def prepare_feedback(self, name, code, row):
         changes = []
-        for signal, v in zip(SIGNAL_ORDER[code][1],row,strict=True):
-            if (name,signal) in self.links:
-                station,key = self.links[name,signal]
-                raw = struct.pack('<B' if code==CYLINDER else '<h',v)
-                changes.append((station,key,raw.hex()))
+        for target, value in zip(self.targets[name], row, strict=True):
+            if target is not None:
+                station, key = target
+                raw = struct.pack('<B' if code == CYLINDER else '<h', value)
+                changes.append((station, key, raw.hex()))
         return changes

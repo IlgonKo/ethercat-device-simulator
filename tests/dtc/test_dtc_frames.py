@@ -64,6 +64,8 @@ class MockRuntime(Devices):
 
 @unittest.skipUnless(BINARY.is_file(),'Build the RF-028 Slave first')
 class SlaveFixture(unittest.TestCase):
+    example = EXAMPLE
+
     def create_runtime(self, config, store):
         return MockRuntime(config, store)
 
@@ -74,7 +76,7 @@ class SlaveFixture(unittest.TestCase):
         temp=tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.root=Path(temp.name)
-        config=parse(read_env(EXAMPLE),self.root)
+        config=parse(read_env(self.example),self.root)
         store=ProfileStore(self.root)
         store.__enter__()
         self.addCleanup(store.__exit__,None,None,None)

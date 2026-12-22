@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "instances": [
+    {
+      "name": "cylinder0",
+      "preset": "cylinder_100mm",
+      "instance_config": {"supply_gauge_pressure": 600000, "initial_position": 0}
+    },
+    {
+      "name": "cylinder1",
+      "preset": "cylinder_100mm",
+      "instance_config": {"supply_gauge_pressure": 600000, "initial_position": 0}
+    },
+    {"name": "analog0", "preset": "analog_delay_16ms"},
+    {"name": "analog1", "preset": "analog_delay_16ms"}
+  ]
+}

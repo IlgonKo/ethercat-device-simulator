@@ -158,17 +158,17 @@ DTC와 Omniverse는 각각 통신 모듈을 두고 **UDP Unicast로 세션 내 �
 **OP를 벗어난 station의 출력은 DO OFF, AO raw 0으로 전환하고 동작 모델 계산은 계속한다.** DTC가 해당 station에 연결된 모델 입력에만 적용한다. `input_valid` 필드를 추가하지 않는다. 여러 station에 걸친 인스턴스에서는 정상 station의 유효한 지령을 유지한다.
 
 - OP 복귀 후 새 유효 RxPDO를 받기 전까지 OFF/0을 유지한다. 이전 지령을 재생하지 않는다. DI·AI는 유효한 모델 피드백을 사용한다. 실린더 양쪽 DO가 OFF여도 강제 정지·후진이나 센서 초기화를 합성하지 않는다.
-- 이 결정은 M3에서 [RF-013](../RF/RF-013-virtual-io.md)의 입력 station OP 이탈 시 계산 일시정지 동작을 대체한다. 필수 채널의 구성 누락과 OP 이탈을 구분한다.
+- 이 결정은 M3에서 [RF-013](../RF/RF-013-virtual-io.md)의 입력 station OP 이탈 시 계산 일시정지 동작을 대체한다. 기동 전 [RF-030](../RF/RF-030-remote-io-common-adapter.md)에 따라 모든 station의 연결을 합산한다. 참조한 실린더의 DO 두 점 또는 지연 모델의 AO 한 점 중 하나라도 빠지면 기동을 거부한다. DI·AI 연결은 선택 사항이다.
 - Festo CPX-AP-I-EC-M12 사용 설명서 2025-05d 30쪽 표 39는 SAFE-OP에서 출력 유지를 설명한다. CPX-AP-I-8DO-M8-3P와 CPX-AP-I-4AI4AO-U-I-M12의 ESI는 별도의 장애 시 동작(`Behavior in fail state`) 기본값으로 `Reset outputs`를 정의한다. 모든 OP 이탈에 OFF/0을 적용하는 것은 DTC의 선택이다. AO raw 0에 대응하는 물리 출력은 채널 설정에 따라 달라진다.
 
 ### 사전 정의한 인스턴스 이름으로 연결
 
 DTC와 Omniverse는 동일한 동작 모델 인스턴스 이름을 사전에 설정한다. DTC는 **매 송신 주기마다 각 인스턴스 이름과 해당 모델의 표준 입력 데이터를 한 쌍으로** Process Image에 담는다. Omniverse는 수신한 이름으로 입력을 적용할 인스턴스를 찾는다. 초기 접속 시 숫자 Model ID를 협상하거나 패킷 순서와 EtherCAT Slave Index로 대상을 결정하지 않는다.
 
-| 대상 | [DTC 설정](../../.env.example) | 송신 항목 예시 |
+| 대상 | [DTC 설정](../../dtc/.env.example) | 송신 항목 예시 |
 | --- | --- | --- |
 | Drive | `DEVICE_SIMULATOR_AXIS_NAMES`의 축 이름 | `virtual-axis-0` + Drive 표준 입력 17개 |
-| Remote I/O에 연결된 모델 | `DEVICE_SIMULATOR_IO_MODELS`의 `인스턴스:프리셋` 중 인스턴스 이름 | `cylinder0` + `extend`, `retract` |
+| Remote I/O에 연결된 모델 | `DEVICE_SIMULATOR_IO_<io_id>_BINDINGS`의 `인스턴스.신호` 중 인스턴스 이름 | `cylinder0` + `extend`, `retract` |
 
 한 Process Image에 참여하는 모든 축과 I/O 동작 모델의 인스턴스 이름은 서로 달라야 한다. 같은 `f_kr_cmmt` 모델이나 `cylinder_100mm` 프리셋을 여러 인스턴스가 공유해도 각각의 이름으로 구분한다. 이름은 통신 계층에서 사용하며 FMU의 표준 입력 변수 수에는 포함하지 않는다.
 

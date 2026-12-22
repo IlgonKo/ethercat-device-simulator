@@ -20,7 +20,7 @@ class Runtime(Devices):
             self.profiles = [StationImage(d) if isinstance(d, Station) else Drive(d)
                              for d in self.devices]
             self.drives = {p.axis.device['id']:p for p in self.profiles if isinstance(p, Drive)}
-            self.io = IO(self.profiles)
+            self.io = IO(self.profiles, config.interfaces)
             self.session = None
             self.request_id = self.sent = self.discarded = 0
             self.state = self.published = self.last_session = None
@@ -92,7 +92,7 @@ class Runtime(Devices):
         # Freeze one immutable output only. No request/reply wait, local step
         # loop or time advance. RF-031 supplies the simulation target later.
         rows = [self.drives[name].inputs() if code == DRIVE
-                else self.io.inputs(name,code) for name,code in self.config.interfaces]
+                else self.io.inputs(name) for name,code in self.config.interfaces]
         with c.lock:
             c.tick()
             image = None

@@ -1702,3 +1702,9 @@ Halt bit8 거부 예외 제거, FMU 전달 시에만 bit8 마스킹. OD 원본 �
 - [RF-029](RF/RF-029-cia402-drive-common-adapter.md) 5단계를 진행했다. Windows TD-061 서버와 Edge-ubuntu 전용 `eno1`에서 외부 F-KR v2 직선축 1대의 PP·PV·Jog, Stop·Disable, 재활성화를 검증했다. RF-031 적용 전 시험 시계로 2 ms 단위의 목표 Step을 공급했다.
 - [시험 결과](Validation/RF-029/2026-12-22-physical.md)에 Homing 79건의 B4 해제와 PP·PV 복원, 중간 상태를 생략한 재Homing 24건, 활성 세션 중 중복 요청 2건 거부를 기록했다. 모드 6을 유지하며 B4 해제가 모델에 반영되기 전에 다시 요청하는 다른 Master와의 호환성은 후속 검토로 분리했다. DTC 동작을 유지하고 RF-029를 완료했다.
 - 세 회차 전체 77,624회 중 WKC 3이 77,623회였다. 1회 `-1`은 다음 주기에 회복했고 원인은 미확정이다. 마지막 정상 조건 재시험은 31,068회 모두 WKC 3이었다. 시험축 정지·Servo Off와 제어권 반납 후 시험 서버 및 컨테이너를 정리했다. 운영 버스와 제품 소스는 유지했다.
+
+## 2026-12-22 — RF-030 — Modular Remote I/O 1~4단계 구현 및 검증
+
+- [RF-030](RF/RF-030-remote-io-common-adapter.md)에 5단계 구현 계획을 반영했다. DTC는 모든 station의 바인딩을 합산해 필수 입력을 검증하고, 기동할 때 인스턴스별 입력·출력 채널을 연결한다. v1.0의 로컬 실행은 유지했다.
+- [자동 시험](Validation/RF-030/2026-12-22-remote-io.md) 133건과 [Docker 통합 시험](../scripts/docker/dtc/test-io.sh) 3회가 통과했다. CPX 2대, 실린더 2개, 아날로그 지연 모델 2개로 16 ms 지연과 station별 OP 이탈·복귀를 확인했다. 기존 RF-029 4축 Docker 회귀도 통과했다.
+- RF-031 적용 전 시험용 목표 Step을 사용했다. RF-030은 진행 중이며 5단계 Windows Motion Server·IO Control Panel 실회선 시험이 남았다. 운영 컨테이너와 배선은 유지했다.

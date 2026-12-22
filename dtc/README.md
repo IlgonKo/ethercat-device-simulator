@@ -65,6 +65,24 @@ To exercise the TD-061 Homing handlers, set `RF029_MOTION_SERVER_ROOT` to an abs
 
 With that variable set, run `bash scripts/docker/dtc/test-drive.sh --stall-release` separately to check a forced previous mode of Homing with a delayed B4 release. This reproduces a premature completion on Motion Server `6d68ef6` and exits with a failure. PP and PV restoration are covered by the regular run. See the [test report](../Doc/Validation/RF-029/2026-12-21-docker-drive.md).
 
+## Modular Remote I/O
+
+The [two-station example](remote-io.env.example) connects two cylinders and two analog delays to [four emulator instances](../emulator/remote-io.json). Each CPX station has DI8 in slot 1, DO8 in slot 2 and AIO 4/4 in slot 3. Channel numbering starts at zero.
+
+DTC validates all stations together. Bind both `extend` and `retract` to DO channels for every referenced cylinder. Bind `command` to an AO channel for each delay. Feedback channels are optional. Each signal and each channel can appear only once. A missing required input prevents startup even if only feedback is mapped. Unbound channels can remain in the station. The emulator selects FMUs and presets.
+
+When a station leaves OP, only its mapped DO and AO inputs become OFF and raw zero. Models continue to advance. A station needs a new full RxPDO in OP before its outputs become active again.
+
+### Offline I/O test
+
+Place `SoftESCDoubleActingCylinder-fmi3-web.fmu` and `SoftESCAnalogDelay-linux.fmu` in `model_artifacts/` and prepare the [emulator build inputs](../emulator/README.md). Run the [RF-030 suite](../scripts/docker/dtc/test-io.sh) from the repository root.
+
+```bash
+bash scripts/docker/dtc/test-io.sh
+```
+
+The test uses isolated containers, a socket-based EtherCAT master and the real FMUs. It supplies the cumulative target Step and checks both crossed analog channels after each 2 ms of model time. See the [validation report](../Doc/Validation/RF-030/2026-12-22-remote-io.md).
+
 ## Current boundary
 
 The M3 image exchanges I/O and drive data with the external endpoint. It keeps the latest completed Step as its target. Only the automated peer tests explicitly initialize and start a simulated run and advance targets. The product simulation clock follows in RF-031. A watchdog fault remains latched on the virtual drives across reconnects. Full recovery follows in RF-032. See the [automated tests](../Doc/Validation/RF-028/2026-12-21-runtime.md) and [physical EtherCAT results](../Doc/Validation/RF-028/2026-12-21-physical.md) for scope and measurements.

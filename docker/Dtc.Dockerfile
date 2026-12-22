@@ -32,10 +32,11 @@ ENTRYPOINT ["python3", "/opt/dtc/docker/dtc_service.py"]
 FROM base AS check
 COPY tests /opt/dtc/tests
 COPY src/fmu_runtime_emulator/communication /opt/dtc/src/fmu_runtime_emulator/communication
-COPY dtc/.env.example /opt/dtc/dtc/.env.example
+COPY dtc/.env.example dtc/remote-io.env.example /opt/dtc/dtc/
 RUN DTC_TEST_BINARY=/opt/dtc/bin/cmmt_simulator DEVICE_SIMULATOR_SYSTEM_LOGS=0 \
     python3 -S -m unittest discover -s tests/dtc -t . -p 'test_dtc_*.py' -v \
  && python3 -S docker/dtc_service.py --env-file dtc/.env.example --validate \
+ && python3 -S docker/dtc_service.py --env-file dtc/remote-io.env.example --validate \
  && touch /tmp/verified
 
 FROM base AS runtime

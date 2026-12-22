@@ -5,6 +5,7 @@
 !docker/inputs/*.tar.gz
 !docker/dtc_service.py
 !dtc/.env.example
+!dtc/remote-io.env.example
 !src/ethercat_slave/**
 !src/device_profile_runtime/**
 !src/functional_model/__init__.py
