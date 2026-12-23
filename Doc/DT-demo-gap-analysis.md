@@ -5,9 +5,9 @@
 - 입력: [DT Demo 시스템 사양서](https://github.com/IlgonKo/DT-demo/blob/main/docs/specifications/DT_Demo_System_Specification.md), [Working Agreements](https://github.com/IlgonKo/DT-demo/blob/main/docs/agreements/DT_Demo_Working_Agreements.md)의 DT/Sync·X1/Y/Z·Loader·Edge #2 요구.
 - 현행 상태: [RF 목록](RF/README.md), 우선순위: [프로젝트 계획](project-plan.md).
 
-## M3 변경점 — 2026-12-18
+## M3 변경점 — 2026-12-23
 
-M1·M2에서는 Soft ESC의 로컬 동작 모델이 가상 상태를 계산하고 Omniverse가 이를 추종한다. M3에서는 Omniverse가 동작 모델을 실행한다. DTC의 Device Profile Runtime(Python)이 결과를 장치별 OD에 반영하고 EtherCAT Slave(C++)가 이를 Master에 반환한다. 실축과 가상축은 Sync에서 동일한 논리 명령으로 독립 운전한다. DTC와 Omniverse는 모델 주기 데이터를 UDP Unicast로 교환한다. DTC는 모델 구성별 Benchmark로 최대 지원 배율을 정하고 초기 상태 복원 후 Orchestrator가 요청한 허용 배율로 누적 목표 Step을 계산한다. 상한 초과 요청은 거부한다. 운전 중 배율은 자동 변경하지 않으며 지속적인 성능 미달은 Model Execution Fault로 처리한다. Omniverse는 ovFMI로 공통 2 ms Communication Step을 실행하고 완료 지점과 실행 시간, 실행 환경 ID, 시뮬레이션 상태 및 오류 코드를 반환한다. 가상축과 가상 CPX의 전용 OD가 동일한 Time Gear 설정을 공유하므로 가상장치 한 곳에만 SDO로 요청한다. UDP 실행 정보의 세부 배치와 적용 확인 절차는 미정이다.
+M1·M2에서는 Soft ESC의 로컬 동작 모델이 가상 상태를 계산하고 Omniverse가 이를 추종한다. M3에서는 Omniverse가 동작 모델을 실행한다. DTC의 Device Profile Runtime(Python)이 결과를 장치별 OD에 반영하고 EtherCAT Slave(C++)가 이를 Master에 반환한다. 실축과 가상축은 Sync에서 동일한 논리 명령으로 독립 운전한다. DTC와 Omniverse는 같은 PC에서 독립적으로 실행하며 모델 주기 데이터를 UDP Unicast로 교환한다. DTC가 [RF-035 범용 Extension](RF/RF-035-dtc-omniverse-extension.md)을 제공한다. Omniverse 프로젝트에서는 Extension을 설치·활성화하고 FMU와 USD 속성·기구 모델을 연결한다. DTC는 모델 구성별 Benchmark로 최대 지원 배율을 정하고 초기 상태 복원 후 Orchestrator가 요청한 허용 배율로 누적 목표 Step을 계산한다. 상한 초과 요청은 거부한다. 운전 중 배율은 자동 변경하지 않으며 지속적인 성능 미달은 Model Execution Fault로 처리한다. Omniverse는 ovFMI로 공통 2 ms Communication Step을 실행하고 완료 지점과 실행 시간, 실행 환경 ID, 시뮬레이션 상태 및 오류 코드를 반환한다. 가상축과 가상 CPX의 전용 OD가 동일한 Time Gear 설정을 공유하므로 가상장치 한 곳에만 SDO로 요청한다. 실행 정보는 [RF-026](RF/RF-026-external-model-communication.md), 배율 적용은 [RF-031](RF/RF-031-simulation-time-manager.md)을 따른다.
 
 M3에서는 Orchestrator가 운전 모드에 따른 배율 정책을 적용한다. Sync는 1배를 기준으로 검증하고 감속·가속은 가상장치에서 먼저 확인한다. Omniverse 실행부는 단절 후 이전 운전의 재개를 차단하고 필수 상태 전이의 관측을 보장한다. 공통 Step을 완료할 수 없으면 전체 모델 실행 장애로 처리한다. DTC는 자체 장치 구성을 비교해 최초 측정과 구성 변경 시에만 Benchmark를 자동 요청한다. 사용자는 동일 구성에서도 수동 재실행을 요청할 수 있다. 같은 구성으로 재연결·재기동·모델 재생성 시 기존의 유효한 상한을 재사용한다.
 

@@ -1,7 +1,7 @@
 # ADR-012 — 외부 동작 모델 실행과 프로파일별 공통 어댑터
 
 - **결정 상태** 채택 · 2026-12-18
-- **적용 범위** M3 목표 구조 · RF-026 통신 모듈 구현 완료, 모델 및 장치 연동은 후속 RF
+- **적용 범위** M3 목표 구조 · 2026-12-23 동일 PC 배치와 [DTC 제공 Omniverse 범용 Extension](../RF/RF-035-dtc-omniverse-extension.md) 결정 반영
 - **제품명** Device Twin Coupler(DTC) · Fieldbus Integration & Simulation Time Control
 - **현행 제품** Soft ESC v1.0 계열은 로컬 Functional Model Host에서 FMU를 실행한다. M3의 구현·검증 상태는 [프로젝트 계획](../project-plan.md)에서 관리한다.
 
@@ -25,6 +25,12 @@ DTC는 외부 시뮬레이션 환경에서 실행되는 동작 모델을 동일 
 
 가상 장치는 EtherCAT Slave와 기능 모델(Functional Model)로 구성된다. 기능 모델은 장치 프로파일, 어댑터, 동작 모델(Behaviour Model)을 묶는 논리적 단위이며 M3에서는 두 실행 환경에 걸쳐 동작한다.
 
+### 동일 PC 배치와 Extension 제공 책임 (2026-12-23)
+
+DTC와 Omniverse는 같은 PC에서 독립적으로 실행하고 기존 [RF-026 UDP Unicast](../RF/RF-026-external-model-communication.md)를 유지한다. DTC 프로젝트가 [범용 Extension](../RF/RF-035-dtc-omniverse-extension.md)을 개발·배포하고 Omniverse 애플리케이션이 이를 로드한다. Device Profile Runtime과 Simulation Time Manager는 DTC 컨테이너에 둔다.
+
+Omniverse 프로젝트는 Extension을 설치·활성화하고 ovFMI로 FMU를 통합해 표준 신호를 USD Attribute 및 기구 모델에 연결한다. 지원하는 장치의 추가·교체는 인스턴스 설정과 매핑으로 처리한다. 통신, 시간 제어 요청 처리 및 장애 복구 연동 코드는 DTC가 공통으로 제공한다.
+
 ### DTC의 두 프로세스
 
 **EtherCAT Slave(C++)와 Device Profile Runtime(Python)을 별도 프로세스로 유지한다.** M3에서는 기존 Functional Model Host가 맡던 장치 프로파일 처리를 Device Profile Runtime으로 이어가고 동작 모델 실행은 Omniverse로 옮긴다. 두 프로세스는 같은 DTC 컨테이너 안에서 IPC로 연결한다.
@@ -43,10 +49,12 @@ Orchestrator ── 운전 지령 ──▶ Motion Server
                                   ├─ CiA 402 Drive / Modular Remote I/O 공통 어댑터
                                   ├─ Simulation Time Manager · 진단
                                   └─ Communication Module (DTC)
-                                       ↕ UDP Unicast
+                                       ↕ UDP Unicast (동일 PC)
                                   Omniverse
-                                  ├─ Communication Module (외부 실행부)
-                                  ├─ Simulation Runtime · ovFMI
+                                  ├─ DTC 제공 범용 Extension
+                                  │  ├─ Communication Module (외부 실행부)
+                                  │  └─ Simulation Runtime 연동
+                                  ├─ ovFMI
                                   ├─ 동작 모델 · 필요 시 Wrapper + FMU
                                   └─ USD / PhysX
 ```
@@ -58,7 +66,8 @@ Orchestrator ── 운전 지령 ──▶ Motion Server
 | Device Profile Runtime · 공통 어댑터 | OD·채널과 공통 모델 신호 사이의 타입·단위·의미 변환, 지원 조건 확인, 반환값을 같은 장치에 반영 |
 | Device Profile Runtime · 모델 통신과 진단 | 전체 인스턴스의 입출력 이미지 일괄 교환, 세션·피드백 유효성 감시, 장애 진단 및 프로파일별 상태 반영 |
 | Device Profile Runtime · Simulation Time Manager | 모델 구성별 Benchmark 요청과 공통 배율 상한 결정, 명시적 배율 요청 처리, 누적 목표 Step 계산 및 운전 중 성능 감시 |
-| Omniverse의 실행 환경 | ovFMI를 통한 FMU 생성·초기화·Step·Reset·종료, 목표까지 FMU·Wrapper·PhysX 진행, 완료 Step 및 실행 시간 반환 |
+| DTC 제공 Extension (Omniverse 내부) | 세션·Watchdog, 모델 신호와 USD 속성 연결, 실행 요청 처리, 완료 Step과 전체 출력·실행 실적·장애 반환 |
+| Omniverse의 실행 환경 | ovFMI를 통한 FMU 생성·초기화·Step·Reset·종료, 목표까지 FMU·Wrapper·PhysX 진행 |
 | 동작 모델과 Wrapper | 드라이브 운전 상태 머신, 명령 수락, 궤적 생성, 위치·속도, 도달·Fault 등 지원 동작을 계산하고 일관된 결과 제공 |
 | Orchestrator | DT Only / Sync 결정, Pairing과 명령 분배, 공정 및 복구 정책 |
 
@@ -631,7 +640,7 @@ WD는 실제 시간 기준의 통신 감시용이다. 패킷 수신과 WD 진행
 - [RF-026](../RF/RF-026-external-model-communication.md) 공통 UDP 통신과 [RF-027](../RF/RF-027-fmu-runtime-emulator.md) FMU Runtime Emulator에서 양쪽 계약을 검증한다.
 - [RF-028](../RF/RF-028-device-profile-runtime.md) Device Profile Runtime에서 [RF-029](../RF/RF-029-cia402-drive-common-adapter.md) 드라이브와 [RF-030](../RF/RF-030-remote-io-common-adapter.md) Remote I/O의 공통 어댑터를 연결한다.
 - [RF-031](../RF/RF-031-simulation-time-manager.md)에서 공통 시간 제어를 구현하고 [RF-032](../RF/RF-032-external-model-fault-recovery.md)에서 통신·계산 장애와 장치별 복구를 검증한다.
-- [RF-033](../RF/RF-033-m3-ethercat-integration.md) 에뮬레이터 기반 EtherCAT 통합 시험과 [RF-034](../RF/RF-034-omniverse-runtime-integration.md) 실제 Omniverse 시험은 각각 판정한다.
+- [RF-033](../RF/RF-033-m3-ethercat-integration.md)의 에뮬레이터 기반 EtherCAT 검증과 [RF-035](../RF/RF-035-dtc-omniverse-extension.md)의 범용 Extension 개발은 병행할 수 있다. [RF-034](../RF/RF-034-omniverse-runtime-integration.md)는 같은 PC에 Extension과 DTC를 배치해 실제 환경의 결과를 에뮬레이터와 비교한다.
 
 ## 기존 결정과의 관계
 

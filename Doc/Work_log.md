@@ -1751,3 +1751,8 @@ Halt bit8 거부 예외 제거, FMU 전달 시에만 bit8 마스킹. OD 원본 �
 - [TD-011](TD/TD-011-io-model-step-watchdog.md)에 Edge #2의 OS 정체, Time Gear 시험 병행, F-KR v2 변경 범위 및 별도 오류 주입 결과를 기록했다. 운영 장애의 원인은 미확정이다.
 - 원본 로그 40건을 대조했다. 12월 23일 두 오류의 대상은 공통 `model_host`였다. Slave와 Model의 로그 시각 차이는 Docker 기록 기준으로 각각 15.929초, 24.449초였다. 22일 Loader 1 단독 정지와 별도 사건으로 추적한다.
 - 기존 SSH의 `Ctrl+C` 무응답과 과거 RT 튜닝 이력을 추가하고 스레드별 최소 계측 및 일반 Ubuntu 커널 재설치 후 비교 계획을 정리했다. 원인 미확정, 비교 시험 미실시, Watchdog 구현 미착수다.
+
+## 2026-12-23 — RF-035 DTC 제공 Omniverse 범용 Extension 등록
+
+- [ADR-012](Design/ADR-012-external-model-interface.md)에 동일 PC 배치와 기존 RF-026 UDP 유지 결정을 기록했다. Device Profile Runtime과 Simulation Time Manager는 DTC 컨테이너에 유지한다.
+- [RF-035](RF/RF-035-dtc-omniverse-extension.md)를 예정으로 등록했다. DTC가 Extension을 개발·배포하고 Omniverse 프로젝트는 FMU·USD·기구 모델을 연결한다. RF-033과 RF-035는 병행 가능하며 RF-034에서 실제 실행 결과를 에뮬레이터와 비교한다. 구현과 운영 환경 변경은 없다.

@@ -1,16 +1,16 @@
 # Device Twin Coupler(DTC) 설계 및 진행 계획
 
-## M3 설계 — 2026-12-22
+## M3 설계 — 2026-12-23
 
 **Device Twin Coupler(DTC) · Fieldbus Integration & Simulation Time Control**
 
 M3부터 이 제품명을 사용한다. DTC는 실제 제어 시스템과 외부 동작 모델을 공통 EtherCAT 인터페이스로 연결하고 시뮬레이션 시간 진행을 제어한다. Soft ESC v1.0의 릴리즈 기록 및 기존 실행 명칭은 유지한다.
 
-**RF-026~032 완료 · 다음 작업 RF-033 · IPC 기본 주기 2 ms 확정.** [ADR-012](Design/ADR-012-external-model-interface.md)에 따라 DTC는 프로파일별 공통 어댑터로 외부 동작 모델을 EtherCAT에 연결한다. Omniverse에서 FMU와 필요한 Wrapper를 같은 시뮬레이션 시간으로 실행한다. 기존 v1.0의 로컬 실행 검증은 유지한다. M3 전환 이후 로컬 실행 경로의 병행 지원 여부는 미정이다.
+**RF-026~032 완료 · RF-033 검증과 RF-035 개발은 병행 가능 · RF-034에서 실환경 통합 검증.** [ADR-012](Design/ADR-012-external-model-interface.md)에 따라 DTC는 프로파일별 공통 어댑터로 외부 동작 모델을 EtherCAT에 연결한다. Omniverse에서 FMU와 필요한 Wrapper를 같은 시뮬레이션 시간으로 실행한다. 기존 v1.0의 로컬 실행 검증은 유지한다. M3 전환 이후 로컬 실행 경로의 병행 지원 여부는 미정이다.
 
 ### M3 구현 계획
 
-[RF 목록](RF/README.md)의 제품 항목 31건에는 M3 9건이 포함된다. RF-026~032는 **완료**, RF-033~034는 예정이다. [독립 UDP 시험](Validation/RF-026/2026-12-21-udp.md)을 통과했다. [RF-027 1~4단계](Validation/RF-027/2026-12-21-emulator.md)와 [5단계 Docker 통합](Validation/RF-027/2026-12-21-docker.md)을 검증했다. [Device Profile Runtime의 1~4단계 시험](Validation/RF-028/2026-12-21-runtime.md)을 통과했다. [5단계 물리 시험](Validation/RF-028/2026-12-21-physical.md)에서 Windows Motion Server와 시험 전용 `eno1`을 직결해 3축·CPX 통신, 외부 실행부 단절·재연결 및 IPC 1·2·4 ms를 비교했다. 실제 경과 시간 기준 IPC 기본 주기를 2 ms로 확정했다. 외부 실행부 측 모듈은 이후 Omniverse로 이식한다. 각 작업의 범위와 합격 기준은 개별 문서에서 관리한다.
+[RF 목록](RF/README.md)의 제품 항목 32건에는 M3 10건이 포함된다. RF-026~032는 **완료**, RF-033~035는 예정이다. [독립 UDP 시험](Validation/RF-026/2026-12-21-udp.md)을 통과했다. [RF-027 1~4단계](Validation/RF-027/2026-12-21-emulator.md)와 [5단계 Docker 통합](Validation/RF-027/2026-12-21-docker.md)을 검증했다. [Device Profile Runtime의 1~4단계 시험](Validation/RF-028/2026-12-21-runtime.md)을 통과했다. [5단계 물리 시험](Validation/RF-028/2026-12-21-physical.md)에서 Windows Motion Server와 시험 전용 `eno1`을 직결해 3축·CPX 통신, 외부 실행부 단절·재연결 및 IPC 1·2·4 ms를 비교했다. 실제 경과 시간 기준 IPC 기본 주기를 2 ms로 확정했다. 외부 실행부 측 통신 모듈은 DTC 제공 Omniverse 범용 Extension에서 재사용한다. 각 작업의 범위와 합격 기준은 개별 문서에서 관리한다.
 
 | 단계 | 작업 | 선행 RF | 주요 검증 |
 | --- | --- | --- | --- |
@@ -22,12 +22,13 @@ M3부터 이 제품명을 사용한다. DTC는 실제 제어 시스템과 외부
 | 3 | [RF-031](RF/RF-031-simulation-time-manager.md) Simulation Time Manager | [RF-027](RF/RF-027-fmu-runtime-emulator.md), [RF-028](RF/RF-028-device-profile-runtime.md) | 모델 구성별 Benchmark, 공통 배율과 누적 Step 제어 |
 | 3 | [RF-032](RF/RF-032-external-model-fault-recovery.md) 외부 모델 장애 처리 및 복구 (완료) | [RF-029](RF/RF-029-cia402-drive-common-adapter.md), [RF-030](RF/RF-030-remote-io-common-adapter.md), [RF-031](RF/RF-031-simulation-time-manager.md) | 단절·과부하·장치 장애 구분과 재개 조건 |
 | 4 | [RF-033](RF/RF-033-m3-ethercat-integration.md) M3 EtherCAT 시스템 통합 검증 | [RF-026](RF/RF-026-external-model-communication.md)~[RF-032](RF/RF-032-external-model-fault-recovery.md) | Windows Master와 Edge-ubuntu 통합 및 Linux Master 재검증 |
-| 4 | [RF-034](RF/RF-034-omniverse-runtime-integration.md) Omniverse 실환경 연동 검증 | [RF-033](RF/RF-033-m3-ethercat-integration.md) | 실제 ovFMI·기구 모델 연동과 에뮬레이터 결과 대조 |
+| 4 | [RF-035](RF/RF-035-dtc-omniverse-extension.md) DTC 제공 Omniverse 범용 Extension | RF-026~032 | 동일 PC에서 UDP 계약, 공통 USD 신호 연결, 실행·장애 처리와 설치·재사용 검증 |
+| 4 | [RF-034](RF/RF-034-omniverse-runtime-integration.md) Omniverse 실환경 연동 검증 | [RF-033](RF/RF-033-m3-ethercat-integration.md), [RF-035](RF/RF-035-dtc-omniverse-extension.md) | 실제 ovFMI·기구 모델 연동과 에뮬레이터 결과 대조 |
 
 1. **통신과 시험 환경 구축** — RF-026은 모의 송수신으로 먼저 검증한다. RF-027은 Edge-ubuntu의 별도 컨테이너에서 동작 모델을 실행한다.
 2. **DTC 구조 전환** — RF-027과 RF-028을 완료했다. RF-029의 1~2단계에서 [TD-010 Homing](TD/TD-010-f-kr-homing-statusword.md)과 [TD-009 Fault Reset](TD/TD-009-f-kr-fault-reset-rising-edge.md)을 완료했다. [3단계 연동 시험](Validation/RF-029/2026-12-21-drive-adapter.md)에서 Emulator의 v2 Wrapper와 DTC 공통 어댑터를 검증했다. [4단계 Docker 시험](Validation/RF-029/2026-12-21-docker-drive.md)에서 PP·PV 복귀와 즉시 재Homing을 확인했다. [5단계 Windows 물리 연동](Validation/RF-029/2026-12-22-physical.md)에서 PP·PV·Jog와 Homing 79건을 검증했다. 활성 Homing의 중복 요청은 공개 API에서 거부됐다. 모드 6을 유지하며 B4 해제 반영 전에 재요청하는 다른 Master와의 호환성은 후속 검토로 분리하고 RF-029를 완료했다. [RF-030](RF/RF-030-remote-io-common-adapter.md)의 [1~4단계 자동 시험](Validation/RF-030/2026-12-22-remote-io.md)에서 CPX 2대와 외부 FMU 4개의 신호 교환 및 OP 이탈·복귀를 검증했다. [5단계 물리 시험](Validation/RF-030/2026-12-22-physical.md)에서 Windows Motion Server와 IO Control Panel을 연결해 실린더별 21회 왕복, 아날로그 변경 16건과 26,499주기 WKC 9/9를 확인하고 RF-030을 완료했다.
 3. **시간과 장애 관리** — [RF-031 1~4단계](Validation/RF-031/2026-12-22-time-gear.md)에서 DTC가 목표 Step을 계산해 직선축과 CPX 두 대에 공통 Time Gear를 적용했다. [5단계 물리 시험](Validation/RF-031/2026-12-22-physical.md)에서 Windows Motion Server를 통해 배율별 운전, 이동 중 변경, 재기동과 연산 지연 장애를 검증하고 RF-031을 완료했다. [RF-032 1~4단계](Validation/RF-032/2026-12-22-recovery.md)에서 유지 모델의 통신 복구, 지속 지연 시 운전 취소, 재생성 후 위치 수락을 검증했다. [5단계 물리 회선 시험](Validation/RF-032/2026-12-22-physical.md)에서 장애 6종과 복구 절차를 검증하고 총 41,440주기에서 WKC 9/9를 확인해 RF-032를 완료했다.
-4. **시스템 통합 검증** — RF-033의 에뮬레이터 시험과 RF-034의 실제 Omniverse 결과를 분리한다. 대상 환경을 확보하면 RF-034의 FMI 자료형·Wrapper 호환성 시험은 먼저 진행할 수 있다.
+4. **Extension 개발 및 시스템 통합 검증** — RF-033의 에뮬레이터 시험과 RF-035 개발은 병행 가능하다. 대상 환경 확보 시 FMI 자료형·Wrapper 호환성을 먼저 확인할 수 있다. RF-034에서 RF-035 배포물을 사용해 실제 Omniverse 결과를 RF-033과 비교한다.
 
 #### M3 단계별 검증 목표
 
@@ -38,9 +39,11 @@ M3부터 이 제품명을 사용한다. DTC는 실제 제어 시스템과 외부
 | M3.3 | 다축과 Remote I/O가 같은 Step의 결과를 반영 | RF-029·030 |
 | M3.4 | Time Gearing, 장애 감지와 복구 검증 | RF-031·032 |
 | M3.5 | 에뮬레이터 기반 전체 시스템 검증 | RF-033 |
-| M3.6 | 실제 Omniverse 환경에서 통합 검증 | RF-034 |
+| M3.6 | DTC 제공 범용 Extension으로 실제 Omniverse 환경에서 통합 검증 | RF-035·034 |
 
 ### DTC 프로세스 구성 — 설계 합의
+
+M3 운영 구성에서 DTC와 Omniverse는 같은 PC에 배치하고 UDP Unicast를 유지한다. Omniverse에서 실행할 [범용 Extension](RF/RF-035-dtc-omniverse-extension.md)은 DTC가 공급한다. Omniverse 프로젝트의 작업은 설치·활성화, FMU 통합, USD 속성 및 기구 모델 연결에 집중한다.
 
 - **EtherCAT Slave(C++)**는 EtherCAT 통신과 PDO 매핑을 담당한다. 외부 모델의 계산 완료를 기다리지 않는다.
 - **Device Profile Runtime(Python)**은 장치별 단일 OD, 공통 어댑터, 파라미터 저장, 진단, Simulation Time Manager 및 Omniverse 통신을 담당한다. 기존 Functional Model Host의 FMU 실행 책임은 Omniverse로 이전한다.
@@ -124,7 +127,7 @@ Windows 개발 노트북                      Edge-ubuntu
 
 시험용 에뮬레이터는 Omniverse의 모델 통신 상대 역할을 맡는다. Device Profile Runtime은 동일한 M3 UDP 계약으로 세션, Watchdog, 입출력 이미지, 목표·완료 Step과 실행 시간을 교환한다. 공통 배율과 시간 제어는 DTC에 유지한다. 에뮬레이터는 FMPy로 기존 Linux용 FMU를 2 ms 간격으로 실행한다. 시험용 UDP는 호스트 내부에서 처리하며 추가 물리 NIC가 필요 없다. 두 컨테이너가 host 네트워크를 쓰는 경우 루프백에 시험 전용 UDP 포트를 바인딩하는 방안을 우선 검토한다.
 
-이 구성은 개발·회귀 시험용이다. 실제 Omniverse의 ovFMI 자료형 호환성, USD 매핑, PhysX 연동과 렌더링 부하를 포함한 최대 배율은 대상 환경에서 별도 검증한다. 에뮬레이터에서 측정한 Benchmark 상한은 Omniverse에 재사용하지 않는다. 실제 Omniverse 시험 호스트와 OS·버전은 후속 확정한다.
+이 구성은 개발·회귀 시험용이다. 실제 Omniverse의 ovFMI 자료형 호환성, USD 매핑, PhysX 연동과 렌더링 부하를 포함한 최대 배율은 대상 환경에서 별도 검증한다. 에뮬레이터에서 측정한 Benchmark 상한은 Omniverse에 재사용하지 않는다. DTC와 Omniverse를 함께 실행할 PC의 구체적인 사양과 OS·버전은 후속 확정한다.
 
 | Edge-ubuntu 포트 | 용도 | 적용 범위 |
 | --- | --- | --- |

@@ -12,7 +12,7 @@ Edge-ubuntu에서 실제 Linux FMU를 실행해 Omniverse 없이 M3 통신·시�
 
 ## 내부 구조와 Omniverse 이전 범위 — 설계 합의
 
-Emulator는 M3의 외부 실행부 역할을 맡는다. DTC와는 [RF-026](RF-026-external-model-communication.md)의 UDP 계약으로 연결한다. 아래 네 모듈은 기능별 책임을 구분한다.
+Emulator는 M3의 외부 실행부 역할을 맡는다. DTC와는 [RF-026](RF-026-external-model-communication.md)의 UDP 계약으로 연결한다. 아래 네 모듈은 기능별 책임을 구분한다. Omniverse에 이식할 통신·실행 연동 코드는 DTC 프로젝트가 [RF-035](RF-035-dtc-omniverse-extension.md)의 범용 Extension으로 제공한다. Emulator는 별도 시험용으로 유지한다.
 
 ```text
 DTC  ↔  UDP  ↔  Communication Module

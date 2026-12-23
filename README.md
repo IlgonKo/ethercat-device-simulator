@@ -4,6 +4,8 @@
 
 Device Twin Coupler is the M3 name for Soft ESC. In the [M3 design](Doc/Design/ADR-012-external-model-interface.md), DTC connects virtual drives and remote I/O to EtherCAT and controls the progression of simulation time. Omniverse runs the behaviour models. The [implementation plan](Doc/project-plan.md) tracks M3 development.
 
+The planned [DTC extension for Omniverse](Doc/RF/RF-035-dtc-omniverse-extension.md) will run inside Omniverse and use the existing UDP interface to reach DTC on the same PC. DTC will supply the extension so scene authors can connect supported FMUs through USD attributes without writing device-specific communication code.
+
 The [M3 Device Profile Runtime](dtc/README.md) connects the C++ EtherCAT Slave to the external model endpoint. Its separate test image supports hardware-free frame, SDO, PDO and session tests.
 
 The [M3 FMU Runtime Emulator](emulator/README.md) runs the external model endpoint in a separate Linux container for UDP testing. It uses its own Compose project and configuration.
